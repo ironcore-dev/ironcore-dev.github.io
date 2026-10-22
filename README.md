@@ -18,6 +18,27 @@ make startdocs
 
 Then open your browser and navigate to http://localhost:5173/ to view the documentation site.
 
+## Adding a Blog Post
+
+Create a Markdown file with a meaningful name directly under `docs/blog/`, such as `docs/blog/my-awesome-post.md`,
+and add the following frontmatter:
+
+```yaml
+---
+title: Your Awesome Blog Post
+description: "A brief description of your post"
+publishdate: '2025-06-24'
+authors:
+  - name: Your Name
+    login: your-github-handle
+tags:
+  - community-event
+---
+```
+
+Write the post content below the frontmatter without repeating the title as a top-level heading. Add additional
+entries under `authors` for multiple authors.
+
 ## Cleaning Up
 
 To remove unused Docker containers for this project, run:
