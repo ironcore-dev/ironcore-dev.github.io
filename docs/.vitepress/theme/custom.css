@@ -35,6 +35,15 @@
     display: none;
 }
 
+/* shown by the Mermaid component in place of a diagram that failed to render */
+.mermaid-error {
+    border: 1px solid var(--vp-c-danger-2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--vp-c-danger-1);
+    background-color: var(--vp-c-danger-soft);
+}
+
 /* used in reference/default-theme-search */
 img[src='/search.png'] {
     width: 100%;

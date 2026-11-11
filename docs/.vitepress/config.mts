@@ -1,7 +1,7 @@
-import { withMermaid } from "vitepress-plugin-mermaid";
-import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import { createMarkdownRenderer, defineConfig, disposeMdItInstance } from 'vitepress'
 import { fileURLToPath, URL } from 'node:url'
 import { readdirSync, readFileSync } from 'node:fs'
+import { mermaidMarkdown } from './theme/utils/mermaid-markdown'
 
 const configPath = fileURLToPath(import.meta.url)
 const blogDir = fileURLToPath(new URL('../blog/', import.meta.url))
@@ -25,7 +25,7 @@ const posts = readdirSync(blogDir, { recursive: true })
 disposeMdItInstance()
 
 // https://vitepress.dev/reference/site-config
-export default withMermaid({
+export default defineConfig({
   title: "IronCore Project",
   description: "IronCore Project - Cloud Native Infrastructure Management",
   base: '/',
@@ -64,7 +64,21 @@ export default withMermaid({
           )
         },
       ]
-    }
+    },
+    optimizeDeps: {
+      // Dev server only: pre-bundle the mermaid deps used by the diagram types
+      // currently in the docs (flowcharts), so the first page load doesn't trigger
+      // re-optimization mid-visit. Diagram types that lazy-load other layout
+      // backends may still cause a one-time re-optimization + reload on first
+      // use; extend the list if those get used. No effect on `build`.
+      include: [
+        'mermaid',
+        'dayjs',
+        '@braintree/sanitize-url',
+        'cytoscape',
+        'cytoscape-cose-bilkent',
+      ],
+    },
   },
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
@@ -279,5 +293,10 @@ export default withMermaid({
         link: 'https://join.slack.com/t/ironcore-dev/shared_invite/zt-3o0qo3j90-pbqV0io1B~Z~LqeAp4n2Vg'
       },
     ],
-  }
+  },
+  markdown: {
+    config: (md) => {
+      mermaidMarkdown(md)
+    },
+  },
 })
