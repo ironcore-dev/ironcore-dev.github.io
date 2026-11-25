@@ -112,6 +112,7 @@ export default withMermaid({
           text: 'Guides',
           items: [
             { text: 'Overview', link: '/guides/' },
+            { text: 'Lights-Out to Running Cluster', link: '/guides/lights-out-to-running-cluster' },
             { text: 'Management Cluster Bootstrap', link: '/guides/mgmt-cluster-bootstrap' },
           ],
         },
