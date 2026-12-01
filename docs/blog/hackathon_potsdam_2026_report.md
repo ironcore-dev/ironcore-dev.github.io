@@ -62,4 +62,24 @@ TODO
 
 _By: Samira, Tao, ..._
 
-TODO
+A widely accepted solution to protect data while it is being used inside a VM is the use of Trusted
+Execution Environments (TEEs). Hardware manufacturers offer the option of encrypting the data of a
+VM when such data is loaded into the DRAM and only decrypting it when it is used inside the CPU.
+Therefore, untrusted cloud providers or hypervisors are not able to inspect the memory as they could
+in a standard cloud solution. Now, we are bringing this technology into IronCore, and we will
+support confidential VMs.
+
+We engaged in some discussions, defined the minimum functionality we need to offer users: the
+ability to request confidential VMs and retrieve verifiable attestation evidence, in the form of
+measurements signed by the hardware and firmware. Besides, we built a small PoC:
+
+* We wrote a proposal that describes the changes that are needed in IronCore to bring confidential
+  VMs to life without altering the way standard VMs are supported. The proposal also covers our next
+  milestone: exposing the attestation measurements of such VMs so they can be verified by external
+  parties.  [Read the enhancement proposal and share your
+  feedback](https://github.com/ironcore-dev/enhancements/pull/76).
+* On a TDX-capable machine, we built a small PoC where we configured everything manually, deployed a
+  confidential VM, wrote the tools that allow us to expose the attestation measurements generated
+  and signed by the trusted hardware and firmware, and ran the tools inside the VM. We ran the tools
+  inside the VM and demonstrated the PoC live. Our next step is to work toward automating it for
+  IronCore.
