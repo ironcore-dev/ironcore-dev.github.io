@@ -60,7 +60,7 @@ TODO
 
 ## Confidential Compute
 
-_By: Samira, Tao, ..._
+_By: Samira, Tao_
 
 A widely accepted solution to protect data while it is being used inside a VM is the use of Trusted
 Execution Environments (TEEs). Hardware manufacturers offer the option of encrypting the data of a
