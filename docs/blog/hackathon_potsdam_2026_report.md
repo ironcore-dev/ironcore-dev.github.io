@@ -1,10 +1,15 @@
 ---
 title: Report from the Hackathon in Potsdam November 2026
-date: 2026-11-30
-author: The IronCore Team
+publishdate: 2026-12-02
+authors:
+  - name: Matus Taraba
+    login: mTarabyte
+  - name: Johannes Gloeckle
+    login: johamster
+tags:
+  - hackathon
+  - community-event
 ---
-
-# Report from the Hackathon in Potsdam November 2026
 
 The week between November 23rd to November 27th 2026 our team were on-site at the SAP Innovation
 Center in Potsdam working alongside the IPCEI-CIS partners and NeoNephos Foundation community on
