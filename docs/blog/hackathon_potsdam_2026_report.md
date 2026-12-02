@@ -18,7 +18,9 @@ concrete action items for future.
 
 ## Lights-out Guide and Deployment Simplifications
 
-_By: Damyan, Martin, Max, Johannes (@johamster)_
+_By: Damyan ([@damyan](https://github.com/damyan)), Martin ([@mkalcok](https://github.com/mkalcok)),
+Max ([@maxmoehl](https://github.com/maxmoehl)), Johannes
+([@johamster](https://github.com/johamster))_
 
 Deploying IronCore in a data center (or a zone) is non-trivial and was not documented. To address
 this, we reinstalled one of our zones from scratch and took notes throughout the process. The result
@@ -40,7 +42,9 @@ PoC:
 
 ## From Single Switches to Fleets: Declarative Rollouts and Readiness for the Network Fabric
 
-_By: Andreas (@afritzler), Hardik (@hardikdr), Daniel (@Giluerre), Axel (@adracus)_
+_By: Andreas ([@afritzler](https://github.com/afritzler)), Hardik
+([@hardikdr](https://github.com/hardikdr)), Daniel ([@Giluerre](https://github.com/Giluerre)), Axel
+([@adracus](https://github.com/adracus))_
 
 IronCore's network fabric uses immutable `Cell` resources to describe the configuration of
 individual switches. Immutability keeps the object consumed by the `fabriclet` simple, but it also
@@ -87,7 +91,7 @@ signal instead of treating a finished provisioning script as proof that the swit
 
 ## VM-Runtime Interface
 
-_By: Axel_
+_By: Axel ([@adracus](https://github.com/adracus))_
 
 IronCore currently has separate VM providers for libvirt and Cloud Hypervisor. Besides their
 runtime-specific logic, both serve IRI and reconcile `Machines`. I explored whether this common work
@@ -107,7 +111,10 @@ potential reuse justifies the additional abstraction layer.
 
 ## PoC: Key Rotation for Encrypted Volumes
 
-_By: Christian, Daniel, David, Max, Vitalii
+_By: Christian ([@schucly](https://github.com/schucly)), Daniel
+([@gonzolino](https://github.com/gonzolino)), David
+([@Greenpepper15](https://github.com/Greenpepper15)), Max ([@maxmsap](https://github.com/maxmsap)),
+Vitalii ([@linearrain](https://github.com/linearrain))_
 
 IronCore offers support for creating encrypted `Volumes`. To enable it, one needs to provide a
 secret and referemce it in the `Volume` object under `spec.encryption.secretRef`.
@@ -160,13 +167,14 @@ following changes were implemented as part of the hackathon:
 
 ## MachineSet
 
-_By: Felix, ..._
+_By: Felix ([@friegger](https://github.com/friegger)), ..._
 
 TODO
 
 ## Confidential Compute
 
-_By: Samira, Tao_
+_By: Samira ([@SamiraBriongos](https://github.com/SamiraBriongos)), Tao
+([@byteocean](https://github.com/byteocean))_
 
 A widely accepted solution to protect data while it is being used inside a VM is the use of Trusted
 Execution Environments (TEEs). Hardware manufacturers offer the option of encrypting the data of a
