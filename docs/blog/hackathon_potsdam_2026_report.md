@@ -48,9 +48,54 @@ TODO
 
 ## PoC: Key Rotation for Encrypted Volumes
 
-_By: Daniel, ..._
+_By: Christian, Daniel, David, Max, Vitalii
 
-TODO
+IronCore offers support for creating encrypted `Volumes`. To enable it, one
+needs to provide a secret and referemce it in the `Volume` object under
+`spec.encryption.secretRef`.
+
+Once created, the `spec.encryption` field is immutable and it is impossible for
+the user to change the encryption passphrase. It was the goal of this Hackathon
+to provide a PoC that allows rotation of the encryption passphrase.
+
+### Background
+
+Internally, the `ceph-volume-provider` forwards this secret to Ceph.
+After creating the Ceph image, it is formatted to include a LUKS ([Linux Unified
+Key Setup](https://gitlab.com/cryptsetup/cryptsetup)) header that contains the
+key used for encrypting the data. This key is encrypted with the passphrase supplied in the secret referenced in the `Volume`.
+
+In order to rotate a `Volume`s passphrase, three operations are necessary
+
+1. Create a new LUKS keyslot protected with the new passphrase by using the old
+   passphrase to get the key
+2. Ensure that the keyslot has been added
+3. Delete the keyslot protected by the old passphrase and clear any leftover
+   metadata and key material
+
+Currently, the `librbd` library, used by `ceph-volume-provider` to interact with Ceph images, provides none of the three methods required to carry out these operations.
+
+### Hackathon 
+
+To make `ceph-volume-provider` capable of rotating encryption passphrases for `Volumes` the following changes were implemented as part of the hackathon:
+
+1. [IronCore](https://github.com/gonzolino/ironcore-ceph-provider/tree/key-rotation):
+    * Make the `spec.encryption.secretRef` field in the `Volume` resource
+      mutable
+    * IronCore Runtime Interface (IRI): Add `RotateVolumeEncryptionKey` method
+      to trigger the rotation process with a new passphrase
+2. [Ceph](https://github.com/Greenpepper15/ceph/tree/wip-luks-rotation-poc):
+   Extend `librbd` to expose the LUKS header of a Ceph image to allow
+   modifications
+3. [go-ceph](https://github.com/Greenpepper15/go-ceph/tree/luks-header-session):
+   Add go bindings for the new methods added to `librbd`
+4. [ceph-provider](https://github.com/gonzolino/ironcore-ceph-provider/tree/key-rotation):
+   Implement the passphrase rotation based on the other changes
+
+### Links
+
+- [IEP-6: Storage Encryption](https://github.com/ironcore-dev/enhancements/blob/d82add877324d3b1a15f58f16db3b2152b37cffb/ieps/06-storage-encryption.md)
+- [IEP-24: Volume Encryption Key Rotation](https://github.com/ironcore-dev/enhancements/blob/d82add877324d3b1a15f58f16db3b2152b37cffb/ieps/24-volume-encryption-key-rotation.md)
 
 ## MachineSet
 
