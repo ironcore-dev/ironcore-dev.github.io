@@ -72,10 +72,7 @@ export default withMermaid({
       {text: 'Home', link: '/'},
       {text: 'Blog', link: '/blog/'},
       {text: 'Overview', link: '/overview/'},
-      {text: 'Guides',
-      items: [
-        {text: 'Management Cluster', link: '/guides/mgmt-cluster-bootstrap'},
-      ]},
+      {text: 'Guides', link: '/guides/'},
       {text: 'Documentation',
       items: [
         {text: 'Infrastructure as a Service', link: '/iaas/getting-started'},
@@ -109,6 +106,15 @@ export default withMermaid({
             { text: 'Design Principles', link: '/overview/principles' },
             ]
         }
+      ],
+      '/guides/': [
+        {
+          text: 'Guides',
+          items: [
+            { text: 'Overview', link: '/guides/' },
+            { text: 'Management Cluster Bootstrap', link: '/guides/mgmt-cluster-bootstrap' },
+          ],
+        },
       ],
       '/iaas/': [
         {
