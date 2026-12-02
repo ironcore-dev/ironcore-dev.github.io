@@ -11,13 +11,13 @@ tags:
   - community-event
 ---
 
-The week between November 23rd to November 27th 2026 our team were on-site at the SAP Innovation
-Center in Potsdam working alongside the IPCEI-CIS partners and NeoNephos Foundation community on
-open cloud infrastructure based on IronCore. Over two and a half days focus was not only on IronCore
-topics described below but as well on Open Component Model (OCM), Platform Mesh, sustainable DC
-operations, and many more. This blog post summarize the topics our team focused on during the
-period. Big Thank you, to everyone within the community that participated and pushed the ideas to
-concrete action items for future.
+During the week of November 23–27, 2026, our team was on-site at the SAP Innovation Center in
+Potsdam working alongside the IPCEI-CIS partners and NeoNephos Foundation community on open cloud
+infrastructure based on IronCore. Over two and a half days, the focus was not only on IronCore
+topics described below but also on Open Component Model (OCM), Platform Mesh, sustainable data
+center (DC) operations, and many more. This blog post summarizes the topics our team focused on
+during the period. A big thank-you to everyone in the community who participated and turned these
+ideas into concrete action items for the future.
 
 [[toc]]
 
@@ -103,11 +103,10 @@ runtime-specific logic, both serve IRI and reconcile `Machines`. I explored whet
 could be implemented once in a future shared `provider-vm`, with runtime differences moved behind a
 lower-level VM lifecycle interface.
 
-The result is [vmx](https://github.com/ironcore-dev/vmx), a spike providing a common JSON-based VM
-bundle, Go API, and CLI. It supports creating, starting, inspecting, attaching to, stopping, and
-deleting VMs. Dedicated adapters translate these operations for QEMU and Cloud Hypervisor using
-their native interfaces. I demonstrated the same VM bundle and lifecycle commands running with both
-runtimes.
+The result is `vmx`, a spike providing a common JSON-based VM bundle, Go API, and CLI. It supports
+creating, starting, inspecting, attaching to, stopping, and deleting VMs. Dedicated adapters
+translate these operations for QEMU and Cloud Hypervisor using their native interfaces. I
+demonstrated the same VM bundle and lifecycle commands running with both runtimes.
 
 `vmx` is not itself an IRI provider or a replacement for the existing providers. The spike
 demonstrates the common lifecycle mechanics and gives us a basis for evaluating the shared-provider
@@ -122,26 +121,26 @@ _By: Christian ([@schucly](https://github.com/schucly)), Daniel
 Vitalii ([@linearrain](https://github.com/linearrain))_
 
 IronCore offers support for creating encrypted `Volumes`. To enable it, one needs to provide a
-secret and referemce it in the `Volume` object under `spec.encryption.secretRef`.
+secret and reference it in the `Volume` object under `spec.encryption.secretRef`.
 
 Once created, the `spec.encryption` field is immutable and it is impossible for the user to change
-the encryption passphrase. It was the goal of this Hackathon to provide a PoC that allows rotation
-of the encryption passphrase.
+the encryption passphrase. The goal of this hackathon was to create a PoC that supports rotating the
+encryption passphrase.
 
 ### Background
 
-Internally, the `ceph-volume-provider` forwards this secret to Ceph.  After creating the Ceph image,
+Internally, the `ceph-volume-provider` forwards this secret to Ceph. After creating the Ceph image,
 it is formatted to include a LUKS ([Linux Unified Key
 Setup](https://gitlab.com/cryptsetup/cryptsetup)) header that contains the key used for encrypting
 the data. This key is encrypted with the passphrase supplied in the secret referenced in the
 `Volume`.
 
-In order to rotate a `Volume`s passphrase, three operations are necessary
+In order to rotate a `Volume`'s passphrase, three operations are necessary:
 
 1. Create a new LUKS keyslot protected with the new passphrase by using the old passphrase to get
    the key
-2. Ensure that the keyslot has been added
-3. Delete the keyslot protected by the old passphrase and clear any leftover metadata and key
+1. Ensure that the keyslot has been added
+1. Delete the keyslot protected by the old passphrase and clear any leftover metadata and key
    material
 
 Currently, the `librbd` library, used by `ceph-volume-provider` to interact with Ceph images,
@@ -149,20 +148,20 @@ provides none of the three methods required to carry out these operations.
 
 ### Hackathon
 
-To make `ceph-volume-provider` capable of rotating encryption passphrases for `Volumes` the
+To make `ceph-volume-provider` capable of rotating encryption passphrases for `Volumes`, the
 following changes were implemented as part of the hackathon:
 
-1. [IronCore](https://github.com/gonzolino/ironcore-ceph-provider/tree/key-rotation):
+1. [IronCore](https://github.com/gonzolino/ironcore/tree/key-rotation):
     * Make the `spec.encryption.secretRef` field in the `Volume` resource
       mutable
     * IronCore Runtime Interface (IRI): Add `RotateVolumeEncryptionKey` method
       to trigger the rotation process with a new passphrase
-2. [Ceph](https://github.com/Greenpepper15/ceph/tree/wip-luks-rotation-poc):
+1. [Ceph](https://github.com/Greenpepper15/ceph/tree/wip-luks-rotation-poc):
    Extend `librbd` to expose the LUKS header of a Ceph image to allow
    modifications
-3. [go-ceph](https://github.com/Greenpepper15/go-ceph/tree/luks-header-session):
-   Add go bindings for the new methods added to `librbd`
-4. [ceph-provider](https://github.com/gonzolino/ironcore-ceph-provider/tree/key-rotation):
+1. [go-ceph](https://github.com/Greenpepper15/go-ceph/tree/luks-header-session):
+   Add Go bindings for the new methods added to `librbd`
+1. [ceph-provider](https://github.com/gonzolino/ironcore-ceph-provider/tree/key-rotation):
    Implement the passphrase rotation based on the other changes
 
 ### Links
@@ -172,16 +171,24 @@ following changes were implemented as part of the hackathon:
 
 ## MachineSet
 
-_By: Shawn [@shawnsarwar](https://github.com/shawnsarwar), Benjamin [@balpert89](https://github.com/balpert89), Lukas [@lukasfrank](https://github.com/lukasfrank), Felix [@friegger](https://github.com/friegger)_
+_By: Shawn ([@shawnsarwar](https://github.com/shawnsarwar)), Benjamin
+([@balpert89](https://github.com/balpert89)), Lukas ([@lukasfrank](https://github.com/lukasfrank)),
+Felix ([@friegger](https://github.com/friegger))_
 
-IronCore IaaS currently does not provide means to make a `Machine` durable. When `MachinePool`s get evicted, the `Machine`s are deleted.
-Non-ephemeral `Volume`s and `NetworkInterface`s stay behind. Users have to manually recreate such a `Machine` with the previous `Volume` and `NetworkInterface`. This is especially a problem if there is no other entity, like Gardener with IronCore Provider extension [1], that would manage the `Machine`s.
+IronCore IaaS currently does not provide a built-in way to run durable VM workloads. When
+`MachinePool`s are drained, the `Machine`s are deleted. Non-ephemeral `Volume`s and
+`NetworkInterface`s stay behind. Users have to manually recreate such a `Machine` with the previous
+`Volume` and `NetworkInterface`. This is especially a problem if there is no other entity, like
+Gardener with IronCore Provider extension, that would manage the `Machine`s.
 
-During the Hackathon we aligned on the API for a yet to be implemented `MachineSet`. It will keep a requested number of VM workloads (members) running from one template. Each member keeps its data disks and network identity when its backing `Machine` is recreated. The root disk is rebuilt from the image. The new type will not be part of the aggregated IronCore API server, but a separate CRD that can optionally be co-deployed with IronCore.
+During the Hackathon, we aligned on the API for a yet to be implemented `MachineSet`. It will keep a
+requested number of VM workloads (members) running from one template. Each member keeps its data
+disks and network identity when its backing `Machine` is recreated. The root disk is rebuilt from
+the image. The new type will not be part of the aggregated IronCore API server, but a separate CRD
+that can optionally be co-deployed with IronCore.
 
-The alignment work of the Hackathon resulted in an updated enhancement proposal [1].
-
-[1] https://github.com/ironcore-dev/enhancements/pull/71
+The alignment work of the Hackathon resulted in an updated [enhancement
+proposal](https://github.com/ironcore-dev/enhancements/pull/71).
 
 ## Confidential Compute
 
@@ -195,17 +202,16 @@ Therefore, untrusted cloud providers or hypervisors are not able to inspect the 
 in a standard cloud solution. Now, we are bringing this technology into IronCore, and we will
 support confidential VMs.
 
-We engaged in some discussions, defined the minimum functionality we need to offer users: the
+We engaged in some discussions and defined the minimum functionality we need to offer users: the
 ability to request confidential VMs and retrieve verifiable attestation evidence, in the form of
-measurements signed by the hardware and firmware. Besides, we built a small PoC:
+measurements signed by the hardware and firmware. In addition, we built a small PoC:
 
 * We wrote a proposal that describes the changes that are needed in IronCore to bring confidential
   VMs to life without altering the way standard VMs are supported. The proposal also covers our next
   milestone: exposing the attestation measurements of such VMs so they can be verified by external
-  parties.  [Read the enhancement proposal and share your
+  parties. [Read the enhancement proposal and share your
   feedback](https://github.com/ironcore-dev/enhancements/pull/76).
 * On a TDX-capable machine, we built a small PoC where we configured everything manually, deployed a
   confidential VM, wrote the tools that allow us to expose the attestation measurements generated
-  and signed by the trusted hardware and firmware, and ran the tools inside the VM. We ran the tools
-  inside the VM and demonstrated the PoC live. Our next step is to work toward automating it for
-  IronCore.
+  and signed by the trusted hardware and firmware, and ran the tools inside the VM. We demonstrated
+  the PoC live. Our next step is to work toward automating it for IronCore.
