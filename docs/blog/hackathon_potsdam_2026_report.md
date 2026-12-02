@@ -6,15 +6,19 @@ author: The IronCore Team
 
 # Report from the Hackathon in Potsdam November 2026
 
-The whole team participated in a hackathon in Potsdam from November 24 to 26, 2026. Over two and a
-half days of hacking, we produced tangible results. The sections below summarize the topics we
-worked on.
+The week between November 23rd to November 27th 2026 our team were on-site at the SAP Innovation
+Center in Potsdam working alongside the IPCEI-CIS partners and NeoNephos Foundation community on
+open cloud infrastructure based on IronCore. Over two and a half days focus was not only on IronCore
+topics described below but as well on Open Component Model (OCM), Platform Mesh, sustainable DC
+operations, and many more. This blog post summarize the topics our team focused on during the
+period. Big Thank you, to everyone within the community that participated and pushed the ideas to
+concrete action items for future.
 
 [[toc]]
 
 ## Lights-out Guide and Deployment Simplifications
 
-_By: Damyan, Martin, 2x Max, Johannes_
+_By: Damyan, Martin, Max, Johannes (@johamster)_
 
 Deploying IronCore in a data center (or a zone) is non-trivial and was not documented. To address
 this, we reinstalled one of our zones from scratch and took notes throughout the process. The result
@@ -36,9 +40,50 @@ PoC:
 
 ## From Single Switches to Fleets: Declarative Rollouts and Readiness for the Network Fabric
 
-_By: Andreas, Hardik, Daniel,..._
+_By: Andreas (@afritzler), Hardik (@hardikdr), Daniel (@Giluerre), Axel (@adracus)_
 
-TODO
+IronCore's network fabric uses immutable `Cell` resources to describe the configuration of
+individual switches. Immutability keeps the object consumed by the `fabriclet` simple, but it also
+means that a configuration change requires replacing the `Cell`. Doing this manually for a group of
+switches is tedious and can interrupt too much of the fabric at once. We worked on two connected
+problems: coordinating these updates across a fleet and determining when an updated switch is ready
+again.
+
+Before the hackathon, we outlined the broader goal in
+[ironcore-dev/fabric#39](https://github.com/ironcore-dev/fabric/issues/39): bring the familiar Pod,
+ReplicaSet, and Deployment pattern to switch configuration. The issue also covers keeping selected
+cells alive, adopting orphaned instances, and exposing a device readiness endpoint. Our hackathon
+work focused on the first version of declarative rollouts and the readiness checks used to gate
+them.
+
+The result is a first implementation of declarative rollouts in
+[ironcore-dev/fabric#44](https://github.com/ironcore-dev/fabric/pull/44). It introduces three new
+resources:
+
+* `CellConfig` contains the desired configuration for one network device.
+* `CellConfigInstance` represents a configuration revision and owns the corresponding `Cell`. Its
+  `enabled` flag controls whether that `Cell` exists.
+* `CellConfigRollout` selects `CellConfig` resources by label, manages their revisions, and controls
+  how many devices may be unavailable during an update.
+
+A configuration change produces a new revision instead of modifying an existing `Cell`. The rollout
+controller enables the new instance and disables the previous one, while the instance controller
+materializes or removes the immutable `Cell`. The Fabriclet running on the switch then applies the
+configuration as before. Rollout orchestration therefore stays separate from device-local
+provisioning and does not need to talk to the switches directly.
+
+The `maxUnavailable` setting limits how many selected devices can be unavailable at the same time.
+For example, a rollout for two spine switches with `maxUnavailable: 1` updates them one after the
+other. It waits for the first switch's `Cell` to become `Active` before starting the second.  The
+rollout status reports the desired, updated, available, and failed cells, and conditions expose the
+overall progress and health. Previous revisions can be retained for rollback.
+
+This also made the meaning of `Active` important. Previously, a successful provisioning run could be
+enough to mark a `Cell` active even though the switch had not finished its subsequent reboot or
+re-established its BGP sessions. We tightened the SONiC readiness checks: the switch must have
+completed the provisioning reboot, every expected BGP neighbor must be `Established`, and the
+required server VLAN interfaces must be up. A rollout can now wait for a device-level readiness
+signal instead of treating a finished provisioning script as proof that the switch is operational.
 
 ## VM-Runtime Interface
 
