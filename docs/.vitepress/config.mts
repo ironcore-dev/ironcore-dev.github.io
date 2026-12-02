@@ -1,5 +1,28 @@
 import { withMermaid } from "vitepress-plugin-mermaid";
+import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 import { fileURLToPath, URL } from 'node:url'
+import { readdirSync, readFileSync } from 'node:fs'
+
+const configPath = fileURLToPath(import.meta.url)
+const blogDir = fileURLToPath(new URL('../blog/', import.meta.url))
+const docsDir = fileURLToPath(new URL('..', import.meta.url))
+const md = await createMarkdownRenderer(docsDir)
+const posts = readdirSync(blogDir)
+  .filter((file) => file.endsWith('.md') && file !== 'index.md')
+  .map((file) => {
+    const path = fileURLToPath(new URL(`../blog/${file}`, import.meta.url))
+    const content = readFileSync(path, 'utf-8')
+    const env: { path: string; frontmatter?: Record<string, unknown> } = { path }
+    md.render(content, env)
+    const { title = file, publishdate = '' } = env.frontmatter ?? {}
+    return {
+      title: String(title),
+      publishdate: publishdate instanceof Date ? publishdate.toISOString().slice(0, 10) : String(publishdate),
+      url: `/blog/${file.replace(/\.md$/, '')}`,
+    }
+  })
+  .sort((a, b) => b.publishdate.localeCompare(a.publishdate))
+disposeMdItInstance()
 
 // https://vitepress.dev/reference/site-config
 export default withMermaid({
@@ -16,6 +39,22 @@ export default withMermaid({
       ['meta', {property: 'og:url', content: 'https://ironcore.dev/'}],
   ],
   vite: {
+    plugins: [
+      {
+        name: 'blog-sidebar',
+        configureServer(server) {
+          const reloadConfig = (file: string) => {
+            if (file.startsWith(blogDir) && file.endsWith('.md')) {
+              // Sidebar metadata lives in the site config, so reload it on blog edits.
+              server.watcher.emit('change', configPath)
+            }
+          }
+          server.watcher.on('add', reloadConfig)
+          server.watcher.on('change', reloadConfig)
+          server.watcher.on('unlink', reloadConfig)
+        },
+      },
+    ],
     resolve: {
       alias: [
         {
@@ -31,6 +70,7 @@ export default withMermaid({
     // https://vitepress.dev/reference/default-theme-config
     nav: [
       {text: 'Home', link: '/'},
+      {text: 'Blog', link: '/blog/'},
       {text: 'Overview', link: '/overview/'},
       {text: 'Guides',
       items: [
@@ -192,6 +232,12 @@ export default withMermaid({
     '/network-automation/': [
       {
         text: 'Overview', link: '/network-automation/',
+      },
+    ],
+    '/blog/': [
+      {
+        text: 'Posts',
+        items: posts.map(({ title, url }) => ({ text: title, link: url })),
       },
     ],
     '/community/': [
