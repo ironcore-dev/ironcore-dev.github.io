@@ -172,9 +172,16 @@ following changes were implemented as part of the hackathon:
 
 ## MachineSet
 
-_By: Felix ([@friegger](https://github.com/friegger)), ..._
+_By: Shawn [@shawnsarwar](https://github.com/shawnsarwar), Benjamin [@balpert89](https://github.com/balpert89), Lukas [@lukasfrank](https://github.com/lukasfrank), Felix [@friegger](https://github.com/friegger)_
 
-TODO
+IronCore IaaS currently does not provide means to make a `Machine` durable. When `MachinePool`s get evicted, the `Machine`s are deleted.
+Non-ephemeral `Volume`s and `NetworkInterface`s stay behind. Users have to manually recreate such a `Machine` with the previous `Volume` and `NetworkInterface`. This is especially a problem if there is no other entity, like Gardener with IronCore Provider extension [1], that would manage the `Machine`s.
+
+During the Hackathon we aligned on the API for a yet to be implemented `MachineSet`. It will keep a requested number of VM workloads (members) running from one template. Each member keeps its data disks and network identity when its backing `Machine` is recreated. The root disk is rebuilt from the image. The new type will not be part of the aggregated IronCore API server, but a separate CRD that can optionally be co-deployed with IronCore.
+
+The alignment work of the Hackathon resulted in an updated enhancement proposal [1].
+
+[1] https://github.com/ironcore-dev/enhancements/pull/71
 
 ## Confidential Compute
 
