@@ -44,40 +44,56 @@ TODO
 
 _By: Axel_
 
-TODO
+IronCore currently has separate VM providers for libvirt and Cloud Hypervisor. Besides their
+runtime-specific logic, both serve IRI and reconcile `Machines`. I explored whether this common work
+could be implemented once in a future shared `provider-vm`, with runtime differences moved behind a
+lower-level VM lifecycle interface.
+
+The result is [vmx](https://github.com/ironcore-dev/vmx), a spike providing a common JSON-based VM
+bundle, Go API, and CLI. It supports creating, starting, inspecting, attaching to, stopping, and
+deleting VMs. Dedicated adapters translate these operations for QEMU and Cloud Hypervisor using
+their native interfaces. I demonstrated the same VM bundle and lifecycle commands running with both
+runtimes.
+
+`vmx` is not itself an IRI provider or a replacement for the existing providers. The spike
+demonstrates the common lifecycle mechanics and gives us a basis for evaluating the shared-provider
+idea. Open questions include dynamic disk and network interface attachment, and whether the
+potential reuse justifies the additional abstraction layer.
 
 ## PoC: Key Rotation for Encrypted Volumes
 
 _By: Christian, Daniel, David, Max, Vitalii
 
-IronCore offers support for creating encrypted `Volumes`. To enable it, one
-needs to provide a secret and referemce it in the `Volume` object under
-`spec.encryption.secretRef`.
+IronCore offers support for creating encrypted `Volumes`. To enable it, one needs to provide a
+secret and referemce it in the `Volume` object under `spec.encryption.secretRef`.
 
-Once created, the `spec.encryption` field is immutable and it is impossible for
-the user to change the encryption passphrase. It was the goal of this Hackathon
-to provide a PoC that allows rotation of the encryption passphrase.
+Once created, the `spec.encryption` field is immutable and it is impossible for the user to change
+the encryption passphrase. It was the goal of this Hackathon to provide a PoC that allows rotation
+of the encryption passphrase.
 
 ### Background
 
-Internally, the `ceph-volume-provider` forwards this secret to Ceph.
-After creating the Ceph image, it is formatted to include a LUKS ([Linux Unified
-Key Setup](https://gitlab.com/cryptsetup/cryptsetup)) header that contains the
-key used for encrypting the data. This key is encrypted with the passphrase supplied in the secret referenced in the `Volume`.
+Internally, the `ceph-volume-provider` forwards this secret to Ceph.  After creating the Ceph image,
+it is formatted to include a LUKS ([Linux Unified Key
+Setup](https://gitlab.com/cryptsetup/cryptsetup)) header that contains the key used for encrypting
+the data. This key is encrypted with the passphrase supplied in the secret referenced in the
+`Volume`.
 
 In order to rotate a `Volume`s passphrase, three operations are necessary
 
-1. Create a new LUKS keyslot protected with the new passphrase by using the old
-   passphrase to get the key
+1. Create a new LUKS keyslot protected with the new passphrase by using the old passphrase to get
+   the key
 2. Ensure that the keyslot has been added
-3. Delete the keyslot protected by the old passphrase and clear any leftover
-   metadata and key material
+3. Delete the keyslot protected by the old passphrase and clear any leftover metadata and key
+   material
 
-Currently, the `librbd` library, used by `ceph-volume-provider` to interact with Ceph images, provides none of the three methods required to carry out these operations.
+Currently, the `librbd` library, used by `ceph-volume-provider` to interact with Ceph images,
+provides none of the three methods required to carry out these operations.
 
-### Hackathon 
+### Hackathon
 
-To make `ceph-volume-provider` capable of rotating encryption passphrases for `Volumes` the following changes were implemented as part of the hackathon:
+To make `ceph-volume-provider` capable of rotating encryption passphrases for `Volumes` the
+following changes were implemented as part of the hackathon:
 
 1. [IronCore](https://github.com/gonzolino/ironcore-ceph-provider/tree/key-rotation):
     * Make the `spec.encryption.secretRef` field in the `Volume` resource
@@ -94,8 +110,8 @@ To make `ceph-volume-provider` capable of rotating encryption passphrases for `V
 
 ### Links
 
-- [IEP-6: Storage Encryption](https://github.com/ironcore-dev/enhancements/blob/d82add877324d3b1a15f58f16db3b2152b37cffb/ieps/06-storage-encryption.md)
-- [IEP-24: Volume Encryption Key Rotation](https://github.com/ironcore-dev/enhancements/blob/d82add877324d3b1a15f58f16db3b2152b37cffb/ieps/24-volume-encryption-key-rotation.md)
+* [IEP-6: Storage Encryption](https://github.com/ironcore-dev/enhancements/blob/d82add877324d3b1a15f58f16db3b2152b37cffb/ieps/06-storage-encryption.md)
+* [IEP-24: Volume Encryption Key Rotation](https://github.com/ironcore-dev/enhancements/blob/d82add877324d3b1a15f58f16db3b2152b37cffb/ieps/24-volume-encryption-key-rotation.md)
 
 ## MachineSet
 
