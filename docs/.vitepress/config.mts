@@ -7,7 +7,7 @@ const configPath = fileURLToPath(import.meta.url)
 const blogDir = fileURLToPath(new URL('../blog/', import.meta.url))
 const docsDir = fileURLToPath(new URL('..', import.meta.url))
 const md = await createMarkdownRenderer(docsDir)
-const posts = readdirSync(blogDir)
+const posts = readdirSync(blogDir, { recursive: true })
   .filter((file) => file.endsWith('.md') && file !== 'index.md')
   .map((file) => {
     const path = fileURLToPath(new URL(`../blog/${file}`, import.meta.url))
@@ -243,7 +243,12 @@ export default withMermaid({
     '/blog/': [
       {
         text: 'Posts',
-        items: posts.map(({ title, url }) => ({ text: title, link: url })),
+        items: [...new Set(posts.map(({ publishdate }) => publishdate.slice(0, 4)))].map((year) => ({
+          text: year,
+          items: posts
+            .filter(({ publishdate }) => publishdate.startsWith(year))
+            .map(({ title, url }) => ({ text: title, link: url })),
+        })),
       },
     ],
     '/community/': [

@@ -1,6 +1,6 @@
 import { createContentLoader } from 'vitepress'
 
-export default createContentLoader('blog/*.md', {
+export default createContentLoader('blog/**/*.md', {
   transform(data) {
     return data
       .filter(({ url }) => url !== '/blog/')
