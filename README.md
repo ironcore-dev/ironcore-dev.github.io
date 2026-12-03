@@ -20,8 +20,8 @@ Then open your browser and navigate to http://localhost:5173/ to view the docume
 
 ## Adding a Blog Post
 
-Create a Markdown file with a meaningful name directly under `docs/blog/`, such as `docs/blog/my-awesome-post.md`,
-and add the following frontmatter:
+Create a Markdown file with a meaningful name under the publication year in `docs/blog/`, such as
+`docs/blog/2025/my-awesome-post.md`, and add the following frontmatter:
 
 ```yaml
 ---
@@ -37,7 +37,8 @@ tags:
 ```
 
 Write the post content below the frontmatter without repeating the title as a top-level heading. Add additional
-entries under `authors` for multiple authors.
+entries under `authors` for multiple authors. The post URL follows its year directory and filename, for example
+`/blog/2025/my-awesome-post`.
 
 ## Cleaning Up
 
