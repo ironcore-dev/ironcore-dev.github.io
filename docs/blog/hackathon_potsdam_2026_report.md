@@ -20,8 +20,6 @@ and many other topics. This blog post summarizes the topics our team focused on 
 hackathon. A big thank-you to everyone in the community who participated and turned these ideas
 into concrete action items for the future.
 
-[[toc]]
-
 ## Lights-out Guide and Deployment Simplifications
 
 _By: Damyan ([@damyan](https://github.com/damyan)), Martin ([@mkalcok](https://github.com/mkalcok)),
@@ -31,9 +29,9 @@ Max ([@maxmoehl](https://github.com/maxmoehl)), Johannes
 Deploying IronCore in a data center (or a zone) is non-trivial and was not documented. To address
 this, we reinstalled one of our zones from scratch and took notes throughout the process. The result
 is a "Lights-Out to Running Cluster"
-[guide](https://github.com/ironcore-dev/ironcore-dev.github.io/pull/163), which will be published on
-the website soon. It first describes the necessary prerequisites and then provides step-by-step
-installation instructions. Each step ends with a verification section to confirm success.
+[guide](https://github.com/ironcore-dev/ironcore-dev.github.io/pull/163). It first describes the
+necessary prerequisites and then provides step-by-step installation instructions. Each step ends
+with a verification section to confirm success.
 
 During reinstallation, we identified several shortcomings and explored potential improvements in a
 PoC:
@@ -115,11 +113,11 @@ demonstrates the common lifecycle mechanics and gives us a basis for evaluating 
 idea. Open questions include dynamic disk and network interface attachment, and whether the
 potential reuse justifies the additional abstraction layer.
 
-## PoC: Key Rotation for Encrypted Volumes
+## Passphrase Rotation for Encrypted Volumes
 
 _By: Christian ([@schucly](https://github.com/schucly)), Daniel
 ([@gonzolino](https://github.com/gonzolino)), David
-([@Greenpepper15](https://github.com/Greenpepper15)), Max ([@maxmsap](https://github.com/maxmsap)),
+([@Greenpepper15](https://github.com/Greenpepper15)), Max ([@haenoe](https://github.com/haenoe)),
 Vitalii ([@linearrain](https://github.com/linearrain))_
 
 IronCore offers support for creating encrypted `Volumes`. To enable it, one needs to provide a
@@ -175,7 +173,7 @@ following changes were implemented as part of the hackathon:
 
 _By: Shawn ([@shawnsarwar](https://github.com/shawnsarwar)), Benjamin
 ([@balpert89](https://github.com/balpert89)), Lukas ([@lukasfrank](https://github.com/lukasfrank)),
-Felix ([@friegger](https://github.com/friegger))_
+Pavol ([@p53](https://github.com/p53)), Felix ([@friegger](https://github.com/friegger))_
 
 IronCore IaaS currently does not provide a built-in way to run durable VM workloads. When
 `MachinePool`s are drained, the `Machine`s are deleted. Non-ephemeral `Volume`s and
