@@ -15,9 +15,9 @@ During the week of November 23–27, 2026, our team was on-site at the SAP Innov
 Potsdam working alongside the IPCEI-CIS partners and NeoNephos Foundation community on open cloud
 infrastructure based on IronCore. Over two and a half days, the focus was not only on IronCore
 topics described below but also on Open Component Model (OCM), Platform Mesh, sustainable data
-center (DC) operations, and many more. This blog post summarizes the topics our team focused on
-during the period. A big thank-you to everyone in the community who participated and turned these
-ideas into concrete action items for the future.
+center operations, and many more. This blog post summarizes the topics our team focused on during
+the period. A big thank-you to everyone in the community who participated and turned these ideas
+into concrete action items for the future.
 
 [[toc]]
 
@@ -29,9 +29,10 @@ Max ([@maxmoehl](https://github.com/maxmoehl)), Johannes
 
 Deploying IronCore in a data center (or a zone) is non-trivial and was not documented. To address
 this, we reinstalled one of our zones from scratch and took notes throughout the process. The result
-is a "Lights-Out to Running Cluster" guide, which will be published on the website soon. It first
-describes the necessary prerequisites and then provides step-by-step installation instructions. Each
-step ends with a verification section to confirm success.
+is a "Lights-Out to Running Cluster"
+[guide](https://github.com/ironcore-dev/ironcore-dev.github.io/pull/163), which will be published on
+the website soon. It first describes the necessary prerequisites and then provides step-by-step
+installation instructions. Each step ends with a verification section to confirm success.
 
 During reinstallation, we identified several shortcomings and explored potential improvements in a
 PoC:
@@ -41,9 +42,9 @@ PoC:
   run the automated management cluster setup on top of it. No more manual intervention. In the
   future, baking and installation should be fully automated.
 * Except for the first node installation mentioned above, the rest of the management cluster setup
-  is automated. However, depending on the BMCs' IP lease state, it can take hours to complete.
-  Currently, forcing the BMCs to renew their leases requires manual intervention. This should be
-  integrated into the Ansible automation.
+  is automated. However, depending on the BMCs' IP lease state, it can take hours to complete
+  because server discovery relies on DHCP (re-)leases. Currently, forcing the BMCs to renew their
+  leases requires manual intervention. This should be integrated into the Ansible automation.
 
 ## From Single Switches to Fleets: Declarative Rollouts and Readiness for the Network Fabric
 
@@ -211,7 +212,8 @@ measurements signed by the hardware and firmware. In addition, we built a small 
   milestone: exposing the attestation measurements of such VMs so they can be verified by external
   parties. [Read the enhancement proposal and share your
   feedback](https://github.com/ironcore-dev/enhancements/pull/76).
-* On a TDX-capable machine, we built a small PoC where we configured everything manually, deployed a
-  confidential VM, wrote the tools that allow us to expose the attestation measurements generated
-  and signed by the trusted hardware and firmware, and ran the tools inside the VM. We demonstrated
-  the PoC live. Our next step is to work toward automating it for IronCore.
+* On a TDX-capable (Intel® Trusted Domain Extension) machine, we built a small PoC where we
+  configured everything manually, deployed a confidential VM, wrote the tools that allow us to
+  expose the attestation measurements generated and signed by the trusted hardware and firmware, and
+  ran the tools inside the VM. We demonstrated the PoC live. Our next step is to work toward
+  automating it for IronCore.
