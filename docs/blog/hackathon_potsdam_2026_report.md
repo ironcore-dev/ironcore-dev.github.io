@@ -1,5 +1,6 @@
 ---
-title: Report from the Hackathon in Potsdam November 2026
+title: Report from the Potsdam Hackathon, November 2026
+description: "Results from the November 2026 hackathon in Potsdam, covering IronCore deployment, networking, VM runtimes, storage, durable workloads, and confidential computing."
 publishdate: 2026-12-02
 authors:
   - name: Matus Taraba
@@ -11,12 +12,12 @@ tags:
   - community-event
 ---
 
-During the week of November 23–27, 2026, our team was on-site at the SAP Innovation Center in
-Potsdam working alongside the IPCEI-CIS partners and NeoNephos Foundation community on open cloud
-infrastructure based on IronCore. Over two and a half days, the focus was not only on IronCore
-topics described below but also on Open Component Model (OCM), Platform Mesh, sustainable data
-center operations, and many more. This blog post summarizes the topics our team focused on during
-the period. A big thank-you to everyone in the community who participated and turned these ideas
+From November 24–26, 2026, our team was on-site at the SAP Innovation Center in Potsdam, working
+alongside IPCEI-CIS partners and the NeoNephos Foundation community on open cloud infrastructure
+based on IronCore. Over two and a half days, the focus was not only on the IronCore topics described
+below but also on Open Component Model (OCM), Platform Mesh, sustainable data center operations,
+and many other topics. This blog post summarizes the topics our team focused on during the
+hackathon. A big thank-you to everyone in the community who participated and turned these ideas
 into concrete action items for the future.
 
 [[toc]]
@@ -39,8 +40,8 @@ PoC:
 
 * Bootstrapping the first management node is manual and error-prone work. In a PoC, we baked an OS
   image containing all tools and zone-specific configuration. Booting that image was sufficient to
-  run the automated management cluster setup on top of it. No more manual intervention. In the
-  future, baking and installation should be fully automated.
+  launch the automated management cluster setup without further manual intervention. In the future,
+  baking and installation should be fully automated.
 * Except for the first node installation mentioned above, the rest of the management cluster setup
   is automated. However, depending on the BMCs' IP lease state, it can take hours to complete
   because server discovery relies on DHCP (re-)leases. Currently, forcing the BMCs to renew their
@@ -78,13 +79,13 @@ resources:
 
 A configuration change produces a new revision instead of modifying an existing `Cell`. The rollout
 controller enables the new instance and disables the previous one, while the instance controller
-materializes or removes the immutable `Cell`. The Fabriclet running on the switch then applies the
+materializes or removes the immutable `Cell`. The `fabriclet` running on the switch then applies the
 configuration as before. Rollout orchestration therefore stays separate from device-local
 provisioning and does not need to talk to the switches directly.
 
 The `maxUnavailable` setting limits how many selected devices can be unavailable at the same time.
 For example, a rollout for two spine switches with `maxUnavailable: 1` updates them one after the
-other. It waits for the first switch's `Cell` to become `Active` before starting the second.  The
+other. It waits for the first switch's `Cell` to become `Active` before starting the second. The
 rollout status reports the desired, updated, available, and failed cells, and conditions expose the
 overall progress and health. Previous revisions can be retained for rollback.
 
@@ -122,18 +123,18 @@ _By: Christian ([@schucly](https://github.com/schucly)), Daniel
 Vitalii ([@linearrain](https://github.com/linearrain))_
 
 IronCore offers support for creating encrypted `Volumes`. To enable it, one needs to provide a
-secret and reference it in the `Volume` object under `spec.encryption.secretRef`.
+`Secret` and reference it in the `Volume` object under `spec.encryption.secretRef`.
 
-Once created, the `spec.encryption` field is immutable and it is impossible for the user to change
-the encryption passphrase. The goal of this hackathon was to create a PoC that supports rotating the
-encryption passphrase.
+After a `Volume` is created, its `spec.encryption` field is immutable, so users cannot change the
+encryption passphrase. The goal of this hackathon project was to create a PoC that supports rotating
+that passphrase.
 
 ### Background
 
-Internally, the `ceph-volume-provider` forwards this secret to Ceph. After creating the Ceph image,
-it is formatted to include a LUKS ([Linux Unified Key
+Internally, the `ceph-volume-provider` forwards this `Secret` to Ceph. After the Ceph image is
+created, it is formatted to include a LUKS ([Linux Unified Key
 Setup](https://gitlab.com/cryptsetup/cryptsetup)) header that contains the key used for encrypting
-the data. This key is encrypted with the passphrase supplied in the secret referenced in the
+the data. This key is encrypted with the passphrase supplied in the `Secret` referenced in the
 `Volume`.
 
 In order to rotate a `Volume`'s passphrase, three operations are necessary:
@@ -179,16 +180,16 @@ Felix ([@friegger](https://github.com/friegger))_
 IronCore IaaS currently does not provide a built-in way to run durable VM workloads. When
 `MachinePool`s are drained, the `Machine`s are deleted. Non-ephemeral `Volume`s and
 `NetworkInterface`s stay behind. Users have to manually recreate such a `Machine` with the previous
-`Volume` and `NetworkInterface`. This is especially a problem if there is no other entity, like
-Gardener with IronCore Provider extension, that would manage the `Machine`s.
+`Volume` and `NetworkInterface`. This is especially problematic when there is no other entity, like
+Gardener with IronCore provider extension, that would manage the `Machine`s.
 
-During the Hackathon, we aligned on the API for a yet to be implemented `MachineSet`. It will keep a
+During the hackathon, we aligned on the API for a yet-to-be-implemented `MachineSet`. It will keep a
 requested number of VM workloads (members) running from one template. Each member keeps its data
 disks and network identity when its backing `Machine` is recreated. The root disk is rebuilt from
 the image. The new type will not be part of the aggregated IronCore API server, but a separate CRD
 that can optionally be co-deployed with IronCore.
 
-The alignment work of the Hackathon resulted in an updated [enhancement
+The alignment work from the hackathon resulted in an updated [enhancement
 proposal](https://github.com/ironcore-dev/enhancements/pull/71).
 
 ## Confidential Compute
@@ -212,8 +213,8 @@ measurements signed by the hardware and firmware. In addition, we built a small 
   milestone: exposing the attestation measurements of such VMs so they can be verified by external
   parties. [Read the enhancement proposal and share your
   feedback](https://github.com/ironcore-dev/enhancements/pull/76).
-* On a TDX-capable (Intel® Trusted Domain Extension) machine, we built a small PoC where we
+* On a machine supporting Intel® Trust Domain Extensions (TDX), we built a small PoC where we
   configured everything manually, deployed a confidential VM, wrote the tools that allow us to
   expose the attestation measurements generated and signed by the trusted hardware and firmware, and
   ran the tools inside the VM. We demonstrated the PoC live. Our next step is to work toward
-  automating it for IronCore.
+  automating this process for IronCore.
