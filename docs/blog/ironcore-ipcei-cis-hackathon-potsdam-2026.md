@@ -1,5 +1,5 @@
 ---
-title: Report from the Potsdam Hackathon, November 2026
+title: IronCore at the IPCEI-CIS Hackathon in Potsdam
 description: "Results from the November 2026 hackathon in Potsdam, covering IronCore deployment, networking, VM runtimes, storage, durable workloads, and confidential computing."
 publishdate: 2026-12-02
 authors:
