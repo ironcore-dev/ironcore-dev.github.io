@@ -16,6 +16,7 @@ path = [
     "package-lock.json",
     "package.json",
     "CNAME",
+    "CONTRIBUTING.md",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Contributors to the IronCore project"
