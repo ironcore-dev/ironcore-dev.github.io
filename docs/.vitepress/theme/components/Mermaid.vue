@@ -35,9 +35,6 @@ const baseConfig: MermaidConfig = {
   startOnLoad: false,
   suppressErrorRendering: true,
   flowchart: {
-    // Let diagrams shrink to the content width instead of being clamped to the
-    // parent, which keeps long labels inside their node boxes.
-    useMaxWidth: false,
     // Default is 120, which wraps long quoted labels (e.g.
     // "Infrastructure as a Service (IaaS)") to >2 lines and lets them spill
     // out of the node rect. Widen so the rect fits the label.
