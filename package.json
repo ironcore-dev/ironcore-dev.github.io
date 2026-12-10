@@ -15,5 +15,8 @@
   },
   "dependencies": {
     "@plausible-analytics/tracker": "0.4.7"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
   }
 }
