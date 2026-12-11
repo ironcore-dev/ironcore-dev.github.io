@@ -5,7 +5,7 @@
 >
 > Currently, the automation is tailored to a specific setup (see [prerequisites](#0-prerequisites)).
 > Work towards making it agnostic is ongoing. If you experience difficulties with the automation,
-> reach out to the [community](/community/).
+> reach out to the [community](https://ironcore.dev/community/).
 
 This guide describes an IronCore deployment in a cabled but lights-out data center (DC). If your DC
 has multiple zones which you want to manage individually, the bare metal stack is deployed _per
