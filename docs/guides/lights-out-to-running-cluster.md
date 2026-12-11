@@ -1,11 +1,11 @@
 # Lights-Out to Running Cluster
 
 > [!TIP]
-> Please help us improve this guide by opening issues for incorrect, unclear or missing
-> instructions.
+> Please open an issue for incorrect, unclear or missing instructions.
 >
-> We are aware that the automation is tailored to our setup and work towards making it agnostic. If
-> you experience difficulties with the automation, please contact us.
+> Currently, the automation is tailored to a specific setup (see [prerequisites](#0-prerequisites)).
+> Work towards making it agnostic is ongoing. If you experience difficulties with the automation,
+> reach out to the [community](/community/).
 
 This guide describes an IronCore deployment in a cabled but lights-out data center (DC). If your DC
 has multiple zones which you want to manage individually, the bare metal stack is deployed _per
@@ -30,8 +30,9 @@ guide](/guides/mgmt-cluster-bootstrap#versions-used-in-this-guide).
 
 ### Hardware State
 
-* Fully cabled zone/data center (DC). (We'll disclose our canary landscape as part of issue
-  [#149](https://github.com/ironcore-dev/ironcore-dev.github.io/issues/149)).
+* Fully cabled zone/data center (DC). (Issue
+  [#149](https://github.com/ironcore-dev/ironcore-dev.github.io/issues/149) tracks disclosure of the
+  CANARY landscape.)
 * All nodes' BMCs must be connected to the OOB (out-of-band) network.
 * All nodes must be connected to the in-band network.
 * All nodes' BMCs must be powered, and the servers must initially be powered off.
@@ -39,7 +40,7 @@ guide](/guides/mgmt-cluster-bootstrap#versions-used-in-this-guide).
   routed links into the OOB network.
     * The OOB network is used by `FeDHCP` for node discovery through DHCP leases issued to BMCs (see
       the [bare-metal discovery documentation](/baremetal/architecture/discovery)).
-    * The dual-homing is currently mandated by our automation.
+    * The dual-homing is currently mandated by the automation.
 * The BMC MAC addresses of all mgmt nodes must be known. An IP address management system is expected
   for address management; see the extended guide's [addressing
   conventions](/guides/mgmt-cluster-bootstrap#conventions) and [discovery
@@ -47,7 +48,7 @@ guide](/guides/mgmt-cluster-bootstrap#versions-used-in-this-guide).
 * Firmware requirements:
     * **BMC firmware** must support DHCPv6 on the management interface, and it must be enabled.
       Server discovery is triggered by the BMC's DHCPv6 request; a BMC doing IPv4 DHCP or SLAAC only
-      is silently never discovered — no error shows up in the metal stack.
+      is silently ignored - no error shows up in the metal stack.
     * **Host firmware** must support UEFI HTTP Boot: provisioning net-boots the hosts over the
       in-band network. (iPXE is also supported, but out of scope for this guide.)
 * Hostnames are meaningful: each server's name must follow `<type>-<zone>-<index>` (e.g.
@@ -115,7 +116,7 @@ cluster.
     * See the extended guide's [`FeDHCP`
       configuration](/guides/mgmt-cluster-bootstrap#_2-4-1-fedhcp) for the service addresses and
       ports.
-* Our reference implementation uses BGP unnumbered to peer hosts with both in-band and OOB fabric
+* The reference implementation uses BGP unnumbered to peer hosts with both in-band and OOB fabric
   switches. Hosts announce their assigned prefix and Kubernetes' service prefix. A setup without BGP
   is possible but requires manual configuration of the fabric.
 
@@ -134,7 +135,7 @@ cluster.
     * IPv4 connectivity is required for external mirrors such as GitHub and `ghcr.io`.
     * DNS64 and NAT64 provide IPv4 egress for IPv6-only nodes.
 * Both the OOB and in-band networks have access to the Internet and can reach public NTP servers.
-* Router rules prevent in-band-to-OOB reachability for security reasons.
+* Router rules block unsolicited inbound traffic from other networks to the OOB network.
 
 ## 1. Bootstrapping CAPI Cluster
 
@@ -206,12 +207,21 @@ flowchart TB
 
 ### Additional Prerequisites
 
-#### DHCP Incompatibility
+#### DHCP Requirements
 
-The control plane (CP) deployed in this step uses DHCP through `FeDHCP` to discover servers. This
-makes the deployment incompatible with data centers running another DHCP server. Bare-metal
-automation can also be set up in other ways; see the [BMC-based discovery
-documentation](/baremetal/architecture/discovery#bmc-based-discovery).
+This deployment uses separate `FeDHCP` instances on the OOB and in-band networks. `fedhcp-oob`
+discovers servers through DHCPv6 requests from their BMCs, while the in-band `FeDHCP` instance
+provides network configuration and the UEFI HTTP Boot URL to provisioning hosts.
+
+For the DHCP-based discovery flow used in this guide, `FeDHCP` must be the only DHCPv6 service
+serving the managed BMCs on the OOB network and provisioning hosts on the in-band network. Other
+DHCP servers may coexist in the data center as long as they do not serve these clients.
+
+If your environment cannot meet the OOB DHCP requirement, [BMC-based
+discovery](/baremetal/architecture/discovery#bmc-based-discovery) provides an alternative outside
+the procedure described here. It requires creating BMC resources directly and changes the discovery
+and verification steps below. The separate in-band DHCP service remains necessary for automated
+HTTP boot.
 
 #### Inventory
 
@@ -221,7 +231,7 @@ Your inventory must therefore:
 
 * place the bootstrap node and the second mgmt node in a group hierarchy below `management`, with a
   per-zone group (matching `group_vars/<zone>.yml`) as its parent
-* name the inventory entries `mgmt-<zone>-1` and `mgmt-<zone>-2` (aliases are fine — point
+* name the inventory entries `mgmt-<zone>-1` and `mgmt-<zone>-2` (aliases are fine - point
   `ansible_host` at the real host)
 * _not_ include the third mgmt node; it joins through CAPI, not Ansible
 
@@ -230,16 +240,10 @@ a run that does nothing.
 
 #### Secrets (Ansible Vault)
 
-`roles/scale-up/files/oob-mac-prefixes-<zone>.yaml` contains BMC credentials and must be encrypted
-before use:
-
-```bash
-ansible-vault encrypt roles/scale-up/files/oob-mac-prefixes-<zone>.yaml
-```
-
-You choose the password when encrypting; keep it in your secret store. Provide it when running the
-playbook via `--ask-vault-pass` (prompt) or `--vault-password-file <path>`. The scale-up role
-verifies decryption upfront and fails with a clear message if the password is missing or wrong.
+Encrypt `roles/scale-up/files/oob-mac-prefixes-<zone>.yaml` with [Ansible
+Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) before running the scale-up
+playbook. Supply the Vault password with `--ask-vault-pass` or `--vault-password-file <path>`. The
+scale-up role validates decryption and fails if the password is missing or incorrect.
 
 ### Setting up the Bootstrap Node
 
@@ -251,16 +255,16 @@ Additionally, the node must be configurable through Ansible: it must be reachabl
 running the playbook via SSH (key-based, host key known), with a user permitted to `sudo`
 (passwordless, or use `--ask-become-pass`). The installed OS must be Debian-based (the roles use
 `apt`, `dpkg`, and `pkgs.k8s.io`), with `python3` and `python3-apt` installed. FRR must be installed
-as well — see the network requirements below.
+as well - see the network requirements below.
 
-We use `mgmt-1` as our bootstrap node (see also the [inventory](#inventory)). Using FRR, we assign a
-routable IP address to the `lo` interface and announce a service prefix for the CAPI cluster on the
+Use `mgmt-1` as the bootstrap node (see also the [inventory](#inventory)). A routable IP address
+is assigned to its `lo` interface, and FRR announces the service prefix for the CAPI cluster on the
 in-band network. Note that the announced service prefix must be the same for the bootstrap node and
 the CAPI cluster afterwards. It cannot be changed in the "Pivot" step.
 
 > [!WARNING]
 > Provisioning wipes the first disk by PCI path. BMC virtual media (a remotely mounted ISO) can
-> appear as that first device and be wiped — or hijack the boot order. Before the scale-up step
+> appear as that first device and be wiped - or hijack the boot order. Before the scale-up step
 > reprovisions the original bootstrap node, unmount any virtual media you used for its manual OS
 > installation.
 
@@ -272,7 +276,7 @@ this:
   modifies the existing config.
 * `lo` carries the node's _only global_ `/128` (from its `/64` host prefix). The Kubernetes role
   auto-detects the _first global_ `/128` on the host as the API advertise address and `kubelet
-  --node-ip` — any other `/128` present on the host could be picked instead, and a missing one
+  --node-ip` - any other `/128` present on the host could be picked instead, and a missing one
   leaves `kubeadm`'s advertise address empty.
 * `frr.conf` announces the service range via a plain `network <service-range>/64` statement. The
   pivot step looks for exactly this line to withdraw the announcement before handing over to
