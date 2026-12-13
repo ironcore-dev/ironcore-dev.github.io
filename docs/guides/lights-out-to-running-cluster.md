@@ -288,7 +288,8 @@ Once the servers have been discovered, they can be put to use. The IaaS layer ca
 claiming VMs, allocating storage volumes, and more.
 
 > [!NOTE]
-> A production IaaS installation guide is coming soon. In the meantime, refer to the
-> [IronCore IaaS documentation](/iaas/getting-started) for general setup and usage information.
+> Follow the [Lights-Out for IaaS guide](./iaas-guide.md) to deploy the single-zone IaaS reference
+> layer into the management cluster. Refer to the [IronCore IaaS documentation](/iaas/getting-started)
+> for general setup and usage information.
 
 Alternatively, the servers can be claimed for any other workload.
