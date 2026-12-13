@@ -126,6 +126,7 @@ export default defineConfig({
           text: 'Guides',
           items: [
             { text: 'Overview', link: '/guides/' },
+            { text: 'Reference Setup', link: '/guides/reference-setup' },
             { text: 'Lights-Out to Running Cluster', link: '/guides/lights-out-to-running-cluster' },
             { text: 'Management Cluster Bootstrap', link: '/guides/mgmt-cluster-bootstrap' },
           ],

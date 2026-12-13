@@ -25,7 +25,7 @@ bring the system to the corresponding expected state yourself.
 
 ### Hardware State
 
-* Fully cabled zone/data center (DC). (We'll disclose our canary landscape as part of issue
+* Fully cabled zone/data center (DC). (We'll disclose our reference landscape as part of issue
   [#149](https://github.com/ironcore-dev/ironcore-dev.github.io/issues/149)).
 * All nodes' BMCs must be connected to the OOB (out-of-band) network.
 * All nodes must be connected to the in-band network.
