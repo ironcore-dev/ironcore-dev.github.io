@@ -128,6 +128,7 @@ export default defineConfig({
             { text: 'Overview', link: '/guides/' },
             { text: 'Lights-Out to Running Cluster', link: '/guides/lights-out-to-running-cluster' },
             { text: 'Management Cluster Bootstrap', link: '/guides/mgmt-cluster-bootstrap' },
+            { text: 'Lights-Out for IaaS', link: '/guides/iaas-guide' },
           ],
         },
       ],
