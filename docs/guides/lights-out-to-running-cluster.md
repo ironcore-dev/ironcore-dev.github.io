@@ -238,10 +238,11 @@ a run that does nothing.
 
 #### Secrets (Ansible Vault)
 
-Encrypt `roles/scale-up/files/oob-mac-prefixes-<zone>.yaml` with [Ansible
-Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) before running the scale-up
-playbook. Supply the Vault password with `--ask-vault-pass` or `--vault-password-file <path>`. The
-scale-up role validates decryption and fails if the password is missing or incorrect.
+The `bootstrap` and `scale-up` roles in `site.yml` validate that
+`roles/scale-up/files/oob-mac-prefixes-<zone>.yaml` can be decrypted. Encrypt this file with
+[Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) before running
+either role, and supply the Vault password with `--vault-password-file <path>` or
+`--ask-vault-pass`. The roles fail if the password is missing or incorrect.
 
 ### Setting up the Bootstrap Node
 
