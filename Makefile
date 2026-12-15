@@ -10,7 +10,10 @@ IMAGE=ironcore-dev/ironcore-dev.github.io
 .PHONY: startdocs
 startdocs: ## Start the local VitePress based development environment.
 	$(CONTAINER_TOOL) build -t $(IMAGE) -f docs/Dockerfile . --load
-	$(CONTAINER_TOOL) run --rm -p 5173:5173 -v `pwd`/:/app -v /app/node_modules $(IMAGE)
+	$(CONTAINER_TOOL) run --rm -p 5173:5173 \
+		-v `pwd`/:/app \
+		-v /app/node_modules \
+		-v /app/docs/.vitepress/cache $(IMAGE)
 
 .PHONY: cleandocs
 cleandocs: ## Remove all local VitePress Docker images (cleanup).
