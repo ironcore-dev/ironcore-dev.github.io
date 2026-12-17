@@ -35,6 +35,13 @@
     display: none;
 }
 
+/* VitePress's paragraph line-height otherwise leaks into Mermaid labels and
+ * makes their content taller than the foreignObjects allocated by Mermaid. */
+.mermaid p {
+    line-height: 1.5;
+    margin: 0;
+}
+
 /* shown by the Mermaid component in place of a diagram that failed to render */
 .mermaid-error {
     border: 1px solid var(--vp-c-danger-2);
