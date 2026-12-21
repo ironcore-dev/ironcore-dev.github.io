@@ -93,7 +93,6 @@ For the first management server follow the upstream guide for the standard steps
 IronCore-specific additions on top of the upstream guide:
 
 - **Overlay module options**: Set `metacopy=off redirect_dir=on` in `/etc/modprobe.d/overlay.conf`. Required for containerd layer extraction on the kernels we ship.
-- **containerd CNI bin dir**: Use `/var/lib/containerd/io.containerd.grpc.v1.cri.cni` (matches what Calico is configured to install into later).
 
 > **Checkpoint.** mgmt-1 has containerd running, `kubelet`/`kubeadm`/`kubectl` installed and pinned, kernel modules and sysctls in place. The host is ready to run `kubeadm init`.
 >
@@ -237,7 +236,7 @@ HTTP and/or iPXE boot server. Serves OS images to servers being provisioned. App
 - **Bind address**: `--boot-server-address=:8083`.
 - **Image proxy**: `--image-proxy-server-address=:8084`. Serves the OS image artifacts to provisioning servers over HTTP (separate from the HTTP-boot config endpoint on `:8083`).
 - **Image server URL**: `--image-server-url=http://[SVC_CIDR::1:efac]:8083/httpboot`. This is what boot-operator embeds into `HTTPBootConfig` resources - it must be the **external** LB address, because bare metal servers being provisioned reach it from outside the cluster network.
-- **Default OS image**: `--default-httpboot-oci-image=ghcr.io/ironcore-dev/gardenlinux:2150.0.0-metal`. (Older deployments use `--default-httpboot-uki-url=http://[<lb>]:8083/httpboot/gl-uki.efi` pointing at a UKI - the flag is deprecated in favour of the OCI variant but still works.)
+- **Default OS image**: `--default-httpboot-oci-image=ghcr.io/ironcore-dev/gardenlinux/capi:2150.0.0-metal`. (Older deployments use `--default-httpboot-uki-url=http://[<lb>]:8083/httpboot/gl-uki.efi` pointing at a UKI - the flag is deprecated in favour of the OCI variant but still works.)
 
 **iPXE boot.**
 - **Controllers**: `ipxebootconfig,serverbootconfigpxe`. Reconcile `IPXEBootConfig` objects and serve them.
@@ -252,7 +251,9 @@ BMC discovery and lifecycle. Applied via kustomize on top of [metal-operator](ht
 - **Controller args**:
   - `--mac-prefixes-file=/etc/macdb/macdb.yaml` - path to the mounted MAC DB.
   - `--probe-image=ghcr.io/ironcore-dev/metalprobe:<tag>` - the probe binary/image pulled by servers being inspected.
-  - `--probe-os-image=ghcr.io/ironcore-dev/gardenlinux:2150.0.0-metal` - OS image used by the probe phase.
+  - `--probe-os-image=ghcr.io/ironcore-dev/gardenlinux/capi:2150.0.0-metal` - OS image used by the probe phase.
+  - `--insecure=false` - require TLS verification when talking to BMCs.
+  - `--enforce-power-off=true` - power off a server before driving it through discovery.
   - `--registry-url=http://[SVC_CIDR::1:cafe]:30010` - external LB URL of `metal-registry-service`, embedded into probe workflows. Must be the **external** LB address, same reason as boot-operator. This registry is the endpoint a server posts its hardware capabilities back to during the probe phase; metal-operator consumes those posted capabilities to populate the `Server` resource's `.status` (inventory, CPU, memory, storage, NICs), which is what drives a server from discovery into the `Available` state a `ServerClaim` can bind.
 - **Boot behavior**: metal-operator runs with `--enforce-first-boot=true` from the start (needed for mgmt-1 in Phase 6, see [6.3](#_6-3-wait-for-server-discovery)); any mgmt server that is already powered on at discovery time will be power-cycled into its first boot.
 
@@ -380,7 +381,7 @@ Four resources define the cluster. Apply as a single kustomization:
    - `spec.clusterNetwork.services.cidrBlocks: [SVC_CIDR]`. **Must match the bootstrap cluster's service CIDR** ([1.2](#_1-2-kubeadm-init)) so the switch DHCP relays and BGP announcements set up in Phase 2 keep working unchanged.
 2. **`IroncoreMetalCluster`** - infrastructure counterpart, essentially empty. The metal provider fills in status once the endpoint is reachable.
 3. **`IroncoreMetalMachineTemplate`** - the machine spec used by the control plane.
-   - `image: ghcr.io/ironcore-dev/gardenlinux/capi:<tag>`. The **CAPI variant** of the GardenLinux image (bundles kubeadm/kubelet), distinct from the plain metal image used by the metal-operator probe phase in [2.3](#_2-3-metal-control-plane).
+   - `image: ghcr.io/ironcore-dev/gardenlinux/capi:<tag>`. The **CAPI variant** of the GardenLinux image (bundles kubeadm/kubelet). This is the same image the boot-operator and metal-operator probe phase use in [2.3](#_2-3-metal-control-plane).
    - `serverSelector.matchLabels: {clusterapi-controlplane: ""}` - picks up the label set in [3.1](#_3-1-prepare-the-server-resource).
 4. **`KubeadmControlPlane`** - CAPI kubeadm control-plane provider config.
    - `machineTemplate.spec.infrastructureRef` points at the `IroncoreMetalMachineTemplate` above. `deletion.nodeDrainTimeoutSeconds: 0` and `nodeDeletionTimeoutSeconds: 0` allow CAPI to wait indefinitely for node draining and retry Kubernetes Node deletion indefinitely. This prioritizes graceful cleanup; if a node cannot drain or the workload API remains unavailable, Machine deletion or replacement can remain blocked and require manual intervention. Use finite positive timeouts if failed machines must be reclaimed automatically.
@@ -402,7 +403,7 @@ The control-plane Ignition config is attached to the `KubeadmControlPlane`'s `co
   - Adds `SVC_CIDR::1:1/128` to `lo` and announces it via BGP - **this is what makes the CAPI cluster's control-plane endpoint reachable in the fabric**. Until this fires, `controlPlaneEndpoint.host` from [3.2](#_3-2-capi-resources) resolves to nothing.
   - After kubeadm finishes, a marker file `/opt/magic-file-gonzo` (touched by `postKubeadmCommands`) flips the script into "announce the whole `SVC_CIDR::/64` service range" mode. Post-pivot, this is what makes every LoadBalancer service in the CAPI cluster reachable, replacing the announcement previously done by the bootstrap host's FRR (see [Phase 4](#phase-4-deploy-metal-stack-on-capi-cluster)).
 - **`preKubeadmCommands`**: Wait for DNS, wait for the control-plane endpoint (join case only), then install kubelet/kubeadm/kubectl matching `k8s_version` from `pkgs.k8s.io`, and use `yq` to patch `advertiseAddress` in `/etc/kubeadm.yml` with the loopback IP from `/opt/ip` (written by `configure-frr.sh`). The stock kubeadm bootstrap provider does not know the loopback address; this is the workaround.
-- **containerd config**: Overrides `bin_dir`/`conf_dir` to the CRI v1 defaults. Analogous to the bootstrap cluster's containerd config in [1.1](#_1-1-host-preparation) but adjusted for what the GardenLinux CAPI image ships with.
+- **containerd config**: Overrides `bin_dir`/`conf_dir` to the CRI v1 defaults (`/opt/cni/bin` and `/etc/cni/net.d`), adjusted for what the GardenLinux CAPI image ships with.
 - **GardenLinux `dracut.end` hook**: First-boot disk partitioning via `systemd-repart` + `bootctl install`, then reboot. The node boots into a live ramdisk via HTTPBoot, this hook installs to the first PCI disk, and subsequent boots come off local disk. **Beware BMC virtual media** - it can appear as the first PCI disk and get wiped; unmount before provisioning.
 
 ### 3.4 Fetch the CAPI kubeconfig
