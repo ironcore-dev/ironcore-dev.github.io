@@ -5,7 +5,7 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "mermaid": "^12.3.0",
+    "mermaid": "^13.0.0",
     "vitepress": "^1.6.4"
   },
   "scripts": {
