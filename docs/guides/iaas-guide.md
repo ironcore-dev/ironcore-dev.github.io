@@ -1,6 +1,6 @@
 # Lights-On for IaaS (Single-Zone)
 
-This guide deploys the Ironcore IaaS layer inta a single-zone's existing CAPI management cluster
+This guide deploys the IronCore IaaS layer into a single-zone's existing CAPI management cluster
 (see also the [zone setup guide](./lights-out-to-running-cluster.md)). CAPI provisions libvirt
 compute hosts and optionally storage hosts as workers in that cluster. The IaaS control plane,
 network components, and machine poollets then run on the same cluster. See [alternative IaaS
@@ -17,24 +17,25 @@ setups](#alternative-setups) for other topologies.
 ## Goal
 
 After completing the core deployment, you can create networks, network interfaces, virtual IPs, load
-balancers, and Machine resources (VMs). Optional sections cover Ceph-backed volumes and production
+balancers, and `Machine` resources (VMs). Optional sections cover Ceph-backed volumes and production
 lifecycle integration.
 
 ## Artifacts
 
-The artifacts described in this guide will be published at https://github.com/ironcore-dev/.
-Sensitive data is stripped, and some identifiers are anonymized. For each step in this guide, a
-directory contains the relevant files. Run all `kubectl kustomize` and `kubectl apply -k` commands
-from the artifacts root without changing into the individual overlay directories.
+The artifacts described in this guide will be published at https://github.com/ironcore-dev/. For
+each step in this guide, a directory contains the relevant files. Run all `kubectl kustomize` and
+`kubectl apply -k` commands from the artifacts root without changing into the individual overlay
+directories.
 
 > [!WARNING]
 > The artifacts provided for this guide are setup specific. It is the reader's responsibility to
-> verify that all Kustomizations fit the setup. This includes cluster name, zone, network prefix,
-> router endpoint, node selector, host image, disk selector, hugepage allocation, and more.
+> verify that all `Kustomization` resources fit the setup. This includes cluster name, zone, network
+> prefix, router endpoint, node selector, host image, disk selector, hugepage allocation, and more.
 
 > [!NOTE]
-> All components use the management cluster’s normal in-cluster access and RBAC. The guide _omits_
-> the bootstrap kubeconfig distribution machinery required for cross-zone IaaS deployments.
+> All components use the management cluster’s normal in-cluster access and role-based access control
+> (RBAC). The guide _omits_ the bootstrap kubeconfig distribution machinery required for cross-zone
+> IaaS deployments.
 
 ## Alternative Setups
 
@@ -69,16 +70,17 @@ These procedures are outside the scope of this guide.
 * A default `StorageClass` is required for the `ironcore` and `ironcore-net` etcd `StatefulSet`
   resources. This guide installs `local-path-provisioner`. **Use suitable durable, replicated
   storage in production.**
-* Required GHCR/OCI images and the remote Kustomize sources are reachable.
+* Required GitHub Container Registry (GHCR)/Open Container Initiative (OCI) images and the remote
+  Kustomize sources are reachable.
 
 ### Special IaaS Requirements
 
 * At least one compute server is required. Two or more are recommended to verify distributed
   networking.
 * Compute hosts require suitable libvirt/KVM and NIC/SR-IOV hardware, hugepages, and IPv6/BGP
-  connectivity to the data-center underlay. The reference configures FRR/eBGP over two active 100
-  Gbit/s interfaces, uses a 9100-byte MTU, and allocates 1800 × 1 GiB hugepages per host. Adapt
-  these settings to the available hardware and fabric.
+  connectivity to the data-center underlay. The reference configures FRRouting (FRR)/eBGP over two
+  active 100 Gbit/s interfaces, uses a 9100-byte MTU, and allocates 1800 × 1 GiB hugepages per host.
+  Adapt these settings to the available hardware and fabric.
 * Each compute host requires a unique routed IPv6 `/64` prefix, advertised to the underlay through
   BGP.
 * A reachable MetalBond/router endpoint.
@@ -121,7 +123,7 @@ Extend the existing CAPI cluster with a compute `MachineDeployment`:
     * persistent OS installation
     * FRR/BGP underlay configuration
     * hugepages
-    * libvirt/QEMU/OVMF and Ceph client packages
+    * libvirt/QEMU/Open Virtual Machine Firmware (OVMF) and Ceph client packages
     * provider users, groups, and directory permissions
     * compute node labels and taints
 
@@ -137,7 +139,7 @@ Extend the existing CAPI cluster with a compute `MachineDeployment`:
    kubectl apply -k 01-provisioning-compute
    ```
 
-1. Verify the complete CAPI provisioning chain: TODO remove all `--timeout` arguments?
+1. Verify the complete CAPI provisioning chain:
 
    ```sh
    kubectl -n capi-provider-ironcore-metal-system \
@@ -173,7 +175,7 @@ Install the components in the following dependency order.
 
    ```sh
    kubectl apply -k 02.1-iaas-control-plane/local-path-provisioner
-   kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=5m
+   kubectl -n local-path-storage rollout status deployment/local-path-provisioner
    kubectl get storageclasses.storage.k8s.io
    ```
 
@@ -191,9 +193,9 @@ Install the components in the following dependency order.
      certificate/ironcore-apiserver-machinepoollet-client \
      --timeout=5m
 
-   kubectl -n ironcore-system rollout status statefulset/ironcore-etcd --timeout=10m
-   kubectl -n ironcore-system rollout status deployment/ironcore-apiserver --timeout=5m
-   kubectl -n ironcore-system rollout status deployment/ironcore-controller-manager --timeout=5m
+   kubectl -n ironcore-system rollout status statefulset/ironcore-etcd
+   kubectl -n ironcore-system rollout status deployment/ironcore-apiserver
+   kubectl -n ironcore-system rollout status deployment/ironcore-controller-manager
    kubectl -n ironcore-system get pvc
 
    kubectl wait --for=condition=Available \
@@ -205,11 +207,11 @@ Install the components in the following dependency order.
      --timeout=5m
    ```
 
-   Verify that all etcd PVCs are `Bound`, all rollouts complete, and every listed aggregated API is
-   `Available=True`.
+   Verify that all etcd `PersistentVolumeClaim` resources (PVCs) are `Bound`, all rollouts complete,
+   and every listed aggregated API is `Available=True`.
 
 1. Customize and install the `ironcore-net` API, controllers, and etcd: TODO Will this change with
-   the base/overlay Kustomizations?
+   the base/overlay `Kustomization` resources?
 
     * Set the required public IPv4/IPv6 prefixes in
       `02.2-net-control-plane/ironcore-net/add-server-args.yaml`.
@@ -221,9 +223,9 @@ Install the components in the following dependency order.
    ```sh
    kubectl apply -k 02.2-net-control-plane
 
-   kubectl -n ironcore-net-system rollout status statefulset/ironcore-net-etcd --timeout=10m
-   kubectl -n ironcore-net-system rollout status deployment/ironcore-net-apiserver --timeout=5m
-   kubectl -n ironcore-net-system rollout status deployment/ironcore-net-controller-manager --timeout=5m
+   kubectl -n ironcore-net-system rollout status statefulset/ironcore-net-etcd
+   kubectl -n ironcore-net-system rollout status deployment/ironcore-net-apiserver
+   kubectl -n ironcore-net-system rollout status deployment/ironcore-net-controller-manager
    kubectl -n ironcore-net-system get pvc
 
    kubectl wait --for=condition=Available \
@@ -249,7 +251,7 @@ Install the components in the following dependency order.
 
    ```sh
    kubectl apply -k 02.3-apinet
-   kubectl -n apinetlet-system rollout status deployment/apinetlet-controller-manager --timeout=5m
+   kubectl -n apinetlet-system rollout status deployment/apinetlet-controller-manager
    ```
 
    This deployment uses in-cluster access and extended `ServiceAccount` permissions, so no bootstrap
@@ -270,7 +272,7 @@ deploying `dpservice`. The number of VFs limits the number of VMs a server can h
 > The `dpservice` customization is tailored to a reference setup with the following properties:
 >
 > * supported Mellanox mlx5_core hardware
-> * two usable physical ports/PFs
+> * two usable physical ports and their physical functions (PFs)
 > * SR-IOV support
 > * eswitch/switchdev support
 >
@@ -289,7 +291,7 @@ Deploy onto the compute nodes in this order:
    Gate the next step on dpservice readiness:
 
    ```sh
-   kubectl -n dpservice-system rollout status daemonset/dpservice --timeout=10m
+   kubectl -n dpservice-system rollout status daemonset/dpservice
 
    kubectl -n dpservice-system get daemonset dpservice \
      -o custom-columns='DESIRED:.status.desiredNumberScheduled,UPDATED:.status.updatedNumberScheduled,READY:.status.numberReady'
@@ -307,7 +309,14 @@ Deploy onto the compute nodes in this order:
      -o jsonpath='{.spec.template.spec.containers[0].args}{"\n"}'
    ```
 
-   **Do not install Metalnet until `dpservice` is `Ready` on every intended compute node.**
+   > [!IMPORTANT]
+   > **Wait until `dpservice` is `Ready` on every intended compute node before installing
+   > Metalnet.** Metalnet configures the data plane through `dpservice`'s [gRPC](https://grpc.io)
+   > API. This gate ensures that the dependency is available before Metalnet starts reconciling
+   > network resources.  Otherwise, initial reconciliation attempts can fail and be retried. See the
+   > [networking architecture](/iaas/architecture/networking#metalnet-dpservice-and-metalbond) for
+   > details.
+
 
 1. Before applying the next overlay (Metalnet, `metalnetlet`,...), customize:
 
@@ -316,15 +325,15 @@ Deploy onto the compute nodes in this order:
     * Metalnet's `--enable-ipv6` setting when IPv6 overlay is required
     * the `metalnetlet` name, zone label, and node selector
 
-   Ensure that `metalnetlet` creates exactly one APINet node (`nodes.core.apinet.ironcore.dev`
+   Ensure that `metalnetlet` creates exactly one APINet `Node` (`nodes.core.apinet.ironcore.dev`
    resource) for each selected compute node. Then render and install both components:
 
    ```sh
    kubectl kustomize 03.2-net-metalnet
    kubectl apply -k 03.2-net-metalnet
 
-   kubectl -n metalnet-system rollout status daemonset/metalnet-controller-manager --timeout=10m
-   kubectl -n metalnetlet-system rollout status deployment/metalnetlet-controller-manager --timeout=5m
+   kubectl -n metalnet-system rollout status daemonset/metalnet-controller-manager
+   kubectl -n metalnetlet-system rollout status deployment/metalnetlet-controller-manager
 
    kubectl -n metalnet-system get daemonset metalnet-controller-manager \
      -o custom-columns='DESIRED:.status.desiredNumberScheduled,UPDATED:.status.updatedNumberScheduled,READY:.status.numberReady'
@@ -339,30 +348,41 @@ Deploy onto the compute nodes in this order:
     * Metalnet desired, updated, and `Ready` counts are equal and match the selected compute-node
       count.
     * The Metalnet API lists `networks`, `networkinterfaces`, and `loadbalancers`.
-    * Exactly one `<zone>.<node>` APINet node exists per selected compute node.
-    * APINet nodes have the expected zone labels, and no unintended Kubernetes node was converted.
+    * Exactly one `<zone>.<node>` APINet `Node` exists per selected compute node.
+    * APINet `Node` resources have the expected zone labels, and no unintended Kubernetes node was
+      converted.
 
-   Using the environment's normal router and MetalBond operational tooling, verify that sessions are
-   established and the required encapsulation and underlay routes are exchanged. The end-to-end VM
-   test later verifies the resulting data-plane behavior.
+   Additionally, using the environment's router and MetalBond operational tooling, verify that:
+
+    * The expected FRR/eBGP underlay sessions between each compute host and its router peers are
+     `Established`.
+    * Each compute host's MetalBond client is connected to the configured MetalBond server/router
+      endpoints
+    * Each compute host's unique `/64` prefix is routed through the underlay as expected.
+
+   The end-to-end VM test later verifies the resulting data-plane behavior.
 
 ## 4. Install the libvirt provider and MachineClasses
 
-TODO Backticking for CRDs?
+The `04-libvirt` overlay deploys both the global `MachineClass` objects and the libvirt provider
+with its `machinepoollet` as a `DaemonSet` on compute nodes.
 
-The `04-libvirt` overlay deploys both the global MachineClass objects and the libvirt provider with
-its `machinepoollet` as a `DaemonSet` on compute nodes.
+1. Review `04-libvirt/machine-classes/machine-classes.yaml` and
+   `04-libvirt/libvirt-provider/supported-machine-classes-configmap.yaml`.
 
-1. Review `04-libvirt/machine-classes/machine-classes.yaml` and compare it with
-   `04-libvirt/libvirt-provider/supported-machine-classes-configmap.yaml`. Provider-supported
-   classes must match the global classes required for scheduling.
+   You can define the global `MachineClass` objects required for your deployment and configure each
+   libvirt provider to offer all of them or only a subset. For every class in a provider's
+   supported-class configuration, ensure that a corresponding global `MachineClass` exists with the
+   same name and capabilities. Otherwise, `Machine` resources requesting that class cannot be
+   scheduled to that provider's `MachinePool`. If no pool advertises the requested class, the
+   `Machine` resource has no eligible scheduling target.
 
 1. Review `04-libvirt/libvirt-provider/patch-manager-daemonset.yaml`, especially:
 
     * region and zone labels
     * node selector and tolerations
     * node-specific `MachinePool` and provider IDs
-    * APINet node naming and the `apinet` network-interface plugin
+    * APINet `Node` naming and the `apinet` network-interface plugin
     * hugepage support
     * libvirt socket, URI, and provider directory
 
@@ -376,7 +396,7 @@ its `machinepoollet` as a `DaemonSet` on compute nodes.
 
    kubectl get machineclasses.compute.ironcore.dev
    kubectl -n libvirt-provider-system rollout status \
-     daemonset/libvirt-provider-controller-manager --timeout=10m
+     daemonset/libvirt-provider-controller-manager
 
    kubectl wait --for=condition=Ready \
      machinepools.compute.ironcore.dev --all --timeout=5m
@@ -387,11 +407,11 @@ its `machinepoollet` as a `DaemonSet` on compute nodes.
 
    Expected results:
 
-    * every intended MachineClass exists
+    * every intended `MachineClass` exists
     * one provider pod runs on every selected compute node
     * one `MachinePool` exists per selected compute node
     * each pool has the expected provider ID (default `libvirt-provider://<node-name>`),
-      `Ready=True`, a renewing lease in `ironcore-machinepool-lease`, and the expected
+      `Ready=True`, a renewing `Lease` in `ironcore-machinepool-lease`, and the expected
       `availableMachineClasses`
 
 Because everything is in one cluster, standard component RBAC replaces the cross-cluster bootstrap
@@ -423,8 +443,8 @@ selection, and host configuration for the available servers and failure-domain l
      -l 'node-role.kubernetes.io/ceph=' --timeout=30m
    ```
 
-   Verify bound claims, expected CAPI Machines and node references, intended labels/taints, and
-   underlay connectivity before continuing.
+   Verify bound claims, expected CAPI `Machine` resources and node references, intended
+   labels/taints, and underlay connectivity before continuing.
 
 ### 5.2 Install the Rook operator
 
@@ -440,7 +460,7 @@ selection, and host configuration for the available servers and failure-domain l
      crd/cephclients.ceph.rook.io \
      --timeout=5m
 
-   kubectl -n rook-ceph rollout status deployment/rook-ceph-operator --timeout=5m
+   kubectl -n rook-ceph rollout status deployment/rook-ceph-operator
    ```
 
    Do not create the `CephCluster`, `CephBlockPool`, or `CephClient` resources until these checks
@@ -468,9 +488,9 @@ kubectl -n rook-ceph get pods -o wide
 
 The expected steady state is `Ready HEALTH_OK`. If Ceph reports another health state, understand and
 resolve it before creating volumes. Verify three monitors, the configured manager redundancy, and
-the expected OSDs. OSDs must run only on intended storage nodes and use only approved devices.
-Verify from the compute nodes that the configured Ceph monitor and OSD network endpoints are
-reachable.
+the expected Object Storage Daemons (OSDs). OSDs must run only on intended storage nodes and use
+only approved devices.  Verify from the compute nodes that the configured Ceph monitor and OSD
+network endpoints are reachable.
 
 ### 5.4 Install the Ceph volume provider and VolumeClasses
 
@@ -478,9 +498,9 @@ reachable.
    `05.4-ceph-volume-provider`.
 1. Generate a unique key-encryption-key (KEK) passphrase using the site's secret-generation process.
    Use `05.4-ceph-volume-provider/ceph-volume-provider/kek-secret.example.yaml` as the structure for
-   a protected copy outside the artifact repository, then encrypt that copy with SOPS using the
-   site's secret-management workflow.
-1. Apply the SOPS-encrypted KEK Secret, and verify only its name. For example:
+   a protected copy outside the artifact repository, then encrypt that copy with
+   [SOPS](https://getsops.io/) using the site's secret-management workflow.
+1. Apply the SOPS-encrypted KEK `Secret`, and verify only its name. For example:
 
    ```sh
    sops -d <path-to-encrypted-ceph-kek-secret> | kubectl apply -f -
@@ -495,14 +515,14 @@ reachable.
 
    kubectl -n rook-ceph get cephblockpools.ceph.rook.io,cephclients.ceph.rook.io
    kubectl -n rook-ceph rollout status \
-     deployment/ceph-volume-provider-controller-manager --timeout=10m
+     deployment/ceph-volume-provider-controller-manager
 
    kubectl get volumeclasses.storage.ironcore.dev
    kubectl get volumepools.storage.ironcore.dev
    ```
 
-   Verify that the Ceph pool and clients are `Ready`, the provider rollout completes, the intended
-   `VolumeClass` exists, and the `VolumePool` advertises that class.
+   Verify that the `CephBlockPool` and `CephClient` resources are `Ready`, the provider rollout
+   completes, the intended `VolumeClass` exists, and the `VolumePool` advertises that class.
 
 The actual standalone-volume, attachment, and Ceph-root-disk tests are part of [end-to-end
 verification](#_7-end-to-end-verification).
@@ -510,13 +530,15 @@ verification](#_7-end-to-end-verification).
 ## 6. Install production lifecycle support
 
 Deploy `pool-lifecycle-controller` in the same management cluster so CAPI compute-node deletion,
-upgrades, and remediation coordinate with IronCore VM eviction. This can come after initial bring-up,
-but is recommended before production upgrades or node replacement.
+upgrades, and remediation coordinate with IronCore VM eviction. See [CAPI-based MachinePool
+lifecycle](/iaas/architecture/machine-pool-lifecycle) for the complete drain and eviction sequence.
+This can come after initial bring-up, but is recommended before production upgrades or node
+replacement.
 
 1. Review the controller node selector in
-   `06-prod-lifecycle/pool-lifecycle-controller/patch-manager-deployment.yaml` and the CAPI Machine
-   selector in `add-manager-args.yaml`. The selector must include intended libvirt workers and exclude
-   unrelated CAPI Machines.
+   `06-prod-lifecycle/pool-lifecycle-controller/patch-manager-deployment.yaml` and the CAPI
+   `Machine` selector in `add-manager-args.yaml`. The selector must include intended libvirt
+   workers and exclude unrelated CAPI `Machine` resources.
 1. Render, apply, and verify:
 
    ```sh
@@ -524,42 +546,44 @@ but is recommended before production upgrades or node replacement.
    kubectl apply -k 06-prod-lifecycle
 
    kubectl -n pool-lifecycle-controller-system rollout status \
-     deployment/pool-lifecycle-controller-manager --timeout=5m
+     deployment/pool-lifecycle-controller-manager
 
    kubectl -n capi-provider-ironcore-metal-system \
      get machines.cluster.x-k8s.io -l 'node-role.kubernetes.io/libvirt=' -o yaml
    ```
 
-   For every selected CAPI Machine, verify:
+   For every selected CAPI `Machine` resource, verify:
 
     * the finalizer `maintenance.ironcore.dev/machinepool-cleanup` is present
     * the pre-drain annotation `pre-drain.delete.hook.machine.cluster.x-k8s.io/ironcore-maintenance`
       is present with the value `ironcore-maintenance`
+    * if `status.nodeRef` is present, `status.nodeRef.name` matches the intended `MachinePool`
+      name (the lifecycle controller uses this name to locate the pool)
 
-   Verify that unrelated CAPI Machines did not receive these fields. Do not perform a disruptive
-   node-deletion test during initial bring-up. Test the complete drain flow separately before
-   production maintenance.
+   Verify that unrelated CAPI `Machine` resources did not receive these fields. Do not perform a
+   disruptive node-deletion test during initial bring-up. Test the complete drain flow separately
+   before production maintenance.
 
 ## 7. End-to-end verification
 
 The `07-e2e` overlay is a temporary acceptance test, not a production workload. It creates a shared
-Network, two dual-stack `NetworkInterfaces`, an IPv4 public `VirtualIP` for the first VM, and two
-Machines with local root disks. The shared Ignition Secret permits only SSH key authentication and
-does not set a password.
+`Network`, two dual-stack `NetworkInterface` resources, an IPv4 public `VirtualIP` for the first VM,
+and two `Machine` resources with local root disks. The shared Ignition `Secret` permits only SSH key
+authentication and does not set a password.
 
 > [!WARNING]
-> Before applying `07-e2e`, replace both MachinePool names and all placeholder IP addresses. Review
-> the guest image and insert your own SSH public key. Use isolated network and address allocations
-> reserved for the test. With only one compute node, adapt the overlay to one VM and skip the
-> cross-hypervisor check.
+> Before applying `07-e2e`, replace both `MachinePool` names and all placeholder IP addresses.
+> Review the guest image and insert your own SSH public key. Use isolated network and address
+> allocations reserved for the test. With only one compute node, adapt the overlay to one VM and
+> skip the cross-hypervisor check.
 
 ### 7.1 Create the test resources
 
-1. Select two `Ready` MachinePools on different compute nodes.
-1. In `07-e2e/machines.yaml`, set those pools in the Machines' `spec.machinePoolRef` fields and
-   customize the private IPv4 and global IPv6 addresses.
+1. Select two `Ready` `MachinePool` resources on different compute nodes.
+1. In `07-e2e/machines.yaml`, set the `spec.machinePoolRef` fields of the two `Machine` resources
+   to the selected pools and customize the private IPv4 and global IPv6 addresses.
 1. In `07-e2e/ignition-secret.yaml`, replace the SSH public-key placeholder. Review the guest image
-   and MachineClass in `machines.yaml`.
+   and `MachineClass` in `machines.yaml`.
 1. Render and apply:
 
    ```sh
@@ -581,10 +605,11 @@ kubectl -n iaas-e2e get machines.compute.ironcore.dev \
 
 Expected results:
 
-* the Network and both NetworkInterfaces are `Available`;
-* both NetworkInterfaces have the requested addresses, and `vm1` has its allocated VirtualIP;
+* the `Network` and both `NetworkInterface` resources are `Available`;
+* both `NetworkInterface` resources have the requested addresses, and `vm1` has its allocated
+  `VirtualIP`;
 * `vm1` is bound to the first selected pool and `vm2` to the other;
-* both Machines are `Running`.
+* both `Machine` resources are `Running`.
 
 Inspect the propagated interfaces in the configured APINet zone namespace and Metalnet namespace:
 
@@ -593,14 +618,14 @@ kubectl -n <apinet-zone-namespace> get networkinterfaces.core.apinet.ironcore.de
 kubectl -n metalnetlet-system get networkinterfaces.networking.metalnet.ironcore.dev -o wide
 ```
 
-Match them to the source Machines and NetworkInterfaces using their labels and owner metadata.
-Verify that internal addresses, the VirtualIP, APINet node, VF/PCI assignment, and `Ready` states
-agree across the propagation chain.
+Match them to the source `Machine` and `NetworkInterface` resources using their labels and owner
+metadata. Verify that internal addresses, the `VirtualIP`, APINet `Node`, VF/PCI assignment, and
+`Ready` states agree across the propagation chain.
 
 ### 7.3 Verify guest provisioning and connectivity
 
-A `Running` Machine does not prove that its guest finished booting. Obtain the allocated public
-address without printing any Secret content:
+A `Running` `Machine` resource does not prove that its guest finished booting. Obtain the allocated
+public address without printing any `Secret` content:
 
 ```sh
 kubectl -n iaas-e2e get virtualips.networking.ironcore.dev vm1 \
@@ -634,7 +659,7 @@ Internet IPv6 connectivity.
 
 Skip these checks if Ceph was not installed.
 
-1. Create the standalone test Volume and wait for it to become Available:
+1. Create the standalone test `Volume` and wait for it to become `Available`:
 
    ```sh
    kubectl apply -f 07-e2e/ceph-volume.yaml
@@ -649,15 +674,16 @@ Skip these checks if Ceph was not installed.
      --patch='[{"op":"add","path":"/spec/volumes/-","value":{"name":"data","volumeRef":{"name":"data"}}}]'
    ```
 
-   Verify that the Machine reports the `data` volume `Attached`. In the guest, identify the newly
-   attached block device by its expected size. After creating and mounting a filesystem on only that
-   new test device, write and read back a test file.
+   Verify that the `Machine` resource reports the `data` volume `Attached`. In the guest, identify
+   the newly attached block device by its expected size. After creating and mounting a filesystem on
+   only that new test device, write and read back a test file.
 
 1. Test a Ceph-backed root disk with the separate `07-e2e/ceph-root-machine.yaml` manifest. This
-   optional manifest is not part of the `07-e2e` Kustomization. It creates a new `vm-ceph` Machine
-   with an ephemeral Ceph root Volume, a dedicated NetworkInterface, and a public VirtualIP; it does
-   not modify either existing Machine. Before applying it, select a `Ready` MachinePool and
-   customize its placeholder private IPv4 and global IPv6 addresses.
+   optional manifest is not part of the `07-e2e` `Kustomization`. It creates a new `vm-ceph`
+   `Machine` resource with an ephemeral Ceph root `Volume`, a dedicated `NetworkInterface`
+   resource, and a public `VirtualIP`; it does not modify either existing `Machine` resource.
+   Before applying it, select a `Ready` `MachinePool` and customize its placeholder private IPv4
+   and global IPv6 addresses.
 
    ```sh
    kubectl apply -f 07-e2e/ceph-root-machine.yaml
@@ -668,7 +694,7 @@ Skip these checks if Ceph was not installed.
    kubectl -n iaas-e2e get machines.compute.ironcore.dev/vm-ceph -o yaml
    ```
 
-   Verify that the new root Volume becomes Available, its attachment is `Attached`, and no local
+   Verify that the new root `Volume` becomes `Available`, its attachment is `Attached`, and no local
    root disk is used. Obtain the new public address and verify SSH and guest networking:
 
    ```sh
@@ -679,10 +705,10 @@ Skip these checks if Ceph was not installed.
 
 ### 7.5 Clean up and verify deletion
 
-Delete each Machine you created first so its provider can detach and remove dependent resources
-without manually clearing finalizers. If you created only one VM, delete only that VM. For the two
-local-disk VMs and the optional Ceph-root-disk VM, this command skips resources that were not
-created:
+Delete each `Machine` resource you created first so its provider can detach and remove dependent
+resources without manually clearing finalizers. If you created only one VM, delete only that VM.
+For the two local-disk VMs and the optional Ceph-root-disk VM, this command skips resources that
+were not created:
 
 ```sh
 kubectl -n iaas-e2e delete machines.compute.ironcore.dev \
@@ -691,10 +717,11 @@ kubectl -n iaas-e2e delete machines.compute.ironcore.dev \
 
 The command waits for deletion and can take a while. A long delay is an indication to investigate
 provider reconciliation and finalizers, not to clear finalizers manually. After it returns, verify
-that ephemeral root Volumes and other Machine-owned resources are gone. The explicitly referenced
-NetworkInterfaces and VirtualIPs remain until they are deleted below.
+that ephemeral root `Volume` resources and other resources owned by `Machine` objects are gone.
+The explicitly referenced `NetworkInterface` and `VirtualIP` resources remain until they are
+deleted below.
 
-If the standalone Ceph Volume was created, remove it after the Machine has detached it:
+If the standalone Ceph `Volume` was created, remove it after the `Machine` resource has detached it:
 
 ```sh
 kubectl -n iaas-e2e delete volumes.storage.ironcore.dev/data --ignore-not-found=true
@@ -716,6 +743,7 @@ kubectl -n iaas-e2e delete \
 kubectl delete namespace iaas-e2e --ignore-not-found=true
 ```
 
-Finally, inspect the APINet zone namespace and `metalnetlet-system` again. No propagated Network,
-NetworkInterface, VirtualIP, or Machine-related object belonging to the test may remain. Remove any
-local temporary Secret, Ignition, or SOPS-plaintext files created for this test.
+Finally, inspect the APINet zone namespace and `metalnetlet-system` again. Ensure that no
+propagated `Network`, `NetworkInterface`, or `VirtualIP` resources and no objects related to the
+test's `Machine` resources remain. Remove any local temporary `Secret`, Ignition, or
+SOPS-plaintext files created for this test.
