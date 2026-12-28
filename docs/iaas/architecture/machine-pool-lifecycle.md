@@ -13,10 +13,11 @@ It builds directly on the [Machine Eviction](/iaas/architecture/machine-eviction
 draining is performed by tainting the `MachinePool` with a `NoExecute` maintenance taint and waiting
 for the eviction to complete.
 
-The controller reconciles the external CAPI `Machine` together with IronCore `MachinePool`/`Machine`.
-
-A CAPI `Machine` is linked to the `MachinePool` it backs through its `status.nodeRef.name`, which
-matches the `MachinePool` name.
+The `pool-lifecycle-controller` reconciles the external CAPI `Machine` together with IronCore
+`MachinePool` and `Machine` resources. It uses the CAPI `Machine`'s `status.nodeRef.name` as the
+`MachinePool` name. The Kubernetes node name must therefore be identical to the `MachinePool` name.
+If no `MachinePool` with that name exists when deletion begins, the controller treats the pool as
+already drained and releases the node deletion without evicting any VMs.
 
 ## The Pre-Drain Hook
 
@@ -64,13 +65,14 @@ pre-drain hook and the controller takes over:
    `NoSchedule` stops new machines from landing on the pool while it is draining; `NoExecute`
    triggers [eviction](/iaas/architecture/machine-eviction) of every bound `Machine` that does
    not tolerate the taint.
-3. It checks whether any non-tolerating `Machine`s are still bound to the pool. As long as some
-   remain, it **holds the pre-drain hook** and requeues. The node stays up while VMs shut down
-   gracefully.
-4. Once the pool is drained (only tolerating machines, if any, remain), the controller **removes the
-   pre-drain hook**, allowing CAPI to drain the Kubernetes node and delete it.
-5. After CAPI has removed its own `Machine` finalizer, the controller **deletes the now-empty
-   `MachinePool`** object.
+3. It checks whether any non-tolerating `Machine` resources are still bound to the pool. As long
+   as some remain, it **holds the pre-drain hook** and waits for the eviction to progress. The
+   node stays up while VMs shut down gracefully.
+4. Once no non-tolerating `Machine` resources remain bound to the pool, the controller **removes
+   the pre-drain hook**, allowing CAPI to drain the Kubernetes node and delete it. `Machine`
+   resources that tolerate the maintenance taint are not evicted.
+5. After CAPI has removed its own `Machine` finalizer, the controller **deletes the `MachinePool`**
+   object.
 6. Finally, it removes its own finalizer from the CAPI `Machine`, letting the object be garbage
    collected.
 
@@ -80,11 +82,13 @@ controller simply clears the pre-drain hook and its finalizer.
 
 ## Relationship to Eviction and Health
 
-This controller is the automation layer that turns an infrastructure-level node deletion into an
-ordered IronCore drain. It leans on two lower-level mechanisms:
+The `pool-lifecycle-controller` is the automation layer that turns an infrastructure-level node
+deletion into an ordered IronCore drain. It builds on
+[Machine Eviction](/iaas/architecture/machine-eviction) and is complementary to
+[MachinePool Health](/iaas/architecture/machine-pool-health):
 
-- [Machine Eviction](/iaas/architecture/machine-eviction) provides the `NoExecute` taint
-  semantics and the per-`Machine` graceful shutdown that the controller drives.
-- [MachinePool Health](/iaas/architecture/machine-pool-health) provides the pool status the broader
-  system relies on; note that this controller reacts to *planned* CAPI node deletions, not to a pool
-  becoming unhealthy on its own.
+- [Machine Eviction](/iaas/architecture/machine-eviction) provides the `NoExecute` taint semantics
+  and the per-`Machine` graceful shutdown that the controller drives.
+- [MachinePool Health](/iaas/architecture/machine-pool-health) independently provides the pool
+  status the broader system relies on. The `pool-lifecycle-controller` reacts to *planned* CAPI
+  node deletions, not to a pool becoming unhealthy on its own.
