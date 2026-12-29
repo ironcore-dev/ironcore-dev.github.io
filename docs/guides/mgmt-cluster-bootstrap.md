@@ -48,10 +48,10 @@ The guide was validated against the versions below. Newer releases may change be
 | Cluster API / clusterctl | v1.12.2 | same version for `clusterctl init` and `clusterctl move` |
 | cert-manager | v1.19.1 | must match `CertManagerDefaultVersion` of the chosen CAPI release (see [2.2](#_2-2-cluster-api)) |
 | Calico | v3.31.5 | pinned by the kubernetes role |
-| metal-operator | v0.7.x (≥ v0.7.1) | the FeDHCP integration requires the v0.7 series; **do not use ≥ v0.8.0** (incompatible, blocked by [FeDHCP#456](https://github.com/ironcore-dev/FeDHCP/issues/456): FeDHCP does not yet create `BMC` resources during discovery). Bundled metaldata requires ≥ v0.7.1. |
+| metal-operator | v0.8.1 | **do not use ≥ v0.9.0** (incompatible, blocked by [FeDHCP#456](https://github.com/ironcore-dev/FeDHCP/issues/456): FeDHCP does not yet create `BMC` resources during discovery). Bundled metaldata requires ≥ v0.7.1. |
 | metalprobe | `<tag>` | part of metal-operator; keep the probe image tag in lockstep with your metal-operator release |
 | GardenLinux CAPI image | `<tag>` | the CAPI variant (kubeadm/kubelet bundled), see [3.2](#_3-2-capi-resources) |
-| FeDHCP | v0.8.7 (`config/default`) | OOB + inband; well-known LB addresses in [2.4](#_2-4-data-plane-and-services) |
+| FeDHCP | v0.8.8 (`config/default`) | OOB + inband; well-known LB addresses in [2.4](#_2-4-data-plane-and-services) |
 | cloud-provider-metal (CCM) | v0.6.0 | assigns node addresses and offset pod CIDRs on the CAPI cluster ([4.2.1](#_4-2-1-cloud-controller-manager)) |
 
 ---
@@ -244,7 +244,7 @@ HTTP and/or iPXE boot server. Serves OS images to servers being provisioned. App
 
 #### 2.3.2 metal-operator
 
-BMC discovery and lifecycle. Applied via kustomize on top of [metal-operator](https://github.com/ironcore-dev/metal-operator) v0.7.1 (`config/default`) with these additions/patches:
+BMC discovery and lifecycle. Applied via kustomize on top of [metal-operator](https://github.com/ironcore-dev/metal-operator) v0.8.1 (`config/default`) with these additions/patches:
 - **MAC prefix DB**: The `oob-mac-prefixes-<zone>.yaml` file (see [Prerequisites](#prerequisites-before-running-any-phase)) is generated as a `macdb` Secret in the `metal-operator-system` namespace and mounted at `/etc/macdb/macdb.yaml`.
 - **`hostNetwork: true`**: The controller talks to BMCs directly on the OOB network; it must run on the host's network namespace, not through the CNI. Deployment strategy set to `Recreate` (only one instance can bind the host ports).
 - **Registry service**: A dedicated `metal-registry-service` of type `LoadBalancer`, port `30010` -> target `10000` (the manager's discovery registry). The `clusterIP` is pinned (e.g. `SVC_CIDR::cafe`) so the external LB address is `SVC_CIDR::1:cafe`. `--registry-url` is set to that external address so probing servers - which sit outside the cluster network - can reach the registry during first-boot discovery.
@@ -261,7 +261,7 @@ BMC discovery and lifecycle. Applied via kustomize on top of [metal-operator](ht
 
 #### 2.4.1 FeDHCP
 
-OOB and inband DHCPv6 servers. Two separate deployments, one per network plane. The pods listen on UDP `1547` (FeDHCP runs unprivileged and cannot bind the privileged port 547), while each `LoadBalancer` service keeps the standard DHCPv6 port `547` on the front and forwards to `1547` on the pod. That way the switch DHCP relays only need to know the service IP - the port is the well-known DHCPv6 one. The switches **must be configured** to relay to these well-known addresses: **OOB switch ports** relay DHCPv6 to `SVC_CIDR::1:1547` (the OOB FeDHCP LB), and **inband switch ports** relay to `SVC_CIDR::1:547` (the inband FeDHCP LB). Applied via kustomize on top of [FeDHCP](https://github.com/ironcore-dev/FeDHCP) v0.8.7 (`config/default`).
+OOB and inband DHCPv6 servers. Two separate deployments, one per network plane. The pods listen on UDP `1547` (FeDHCP runs unprivileged and cannot bind the privileged port 547), while each `LoadBalancer` service keeps the standard DHCPv6 port `547` on the front and forwards to `1547` on the pod. That way the switch DHCP relays only need to know the service IP - the port is the well-known DHCPv6 one. The switches **must be configured** to relay to these well-known addresses: **OOB switch ports** relay DHCPv6 to `SVC_CIDR::1:1547` (the OOB FeDHCP LB), and **inband switch ports** relay to `SVC_CIDR::1:547` (the inband FeDHCP LB). Applied via kustomize on top of [FeDHCP](https://github.com/ironcore-dev/FeDHCP) v0.8.8 (`config/default`).
 
 **OOB (BMC discovery network).**
 - **Service**: `LoadBalancer`, `clusterIP` pinned to `SVC_CIDR::1547` -> external `SVC_CIDR::1:1547`. This is the well-known FeDHCP address the switch DHCP relays point at (see [Prerequisites](#prerequisites-before-running-any-phase)).
@@ -289,7 +289,7 @@ OOB and inband DHCPv6 servers. Two separate deployments, one per network plane. 
 
 #### 2.4.2 metaldata
 
-instance metadata service, reachable at `metaldata.example.com` (rewritten by CoreDNS - see [CoreDNS](#_2-4-4-coredns)). At first provisioning, the OS image's Ignition config queries this service's v1 API (`/v1`, with a `Metadata-Flavor: IronCore Metal` request header) to fetch the node's per-host metadata - primarily its `server-name` (`<type>-<zone>-<index>`, e.g. `mgmt-zone1-1`) and IPv6 `prefix`. The host's first-boot logic then derives the hostname, zone, and index from `server-name` and renders FRR/BGP config, hostname, and network interface files from that metadata. Without metaldata, first-boot provisioning cannot complete. Since metal-operator v0.7.1 the metaldata DaemonSet is bundled inside metal-operator, so the service runs in the `metal-operator-system` namespace as Service `metal-operator-metaldata`. Applied via kustomize on top of [metal-operator](https://github.com/ironcore-dev/metal-operator) v0.7.1.
+instance metadata service, reachable at `metaldata.example.com` (rewritten by CoreDNS - see [CoreDNS](#_2-4-4-coredns)). At first provisioning, the OS image's Ignition config queries this service's v1 API (`/v1`, with a `Metadata-Flavor: IronCore Metal` request header) to fetch the node's per-host metadata - primarily its `server-name` (`<type>-<zone>-<index>`, e.g. `mgmt-zone1-1`) and IPv6 `prefix`. The host's first-boot logic then derives the hostname, zone, and index from `server-name` and renders FRR/BGP config, hostname, and network interface files from that metadata. Without metaldata, first-boot provisioning cannot complete. Since metal-operator v0.7.1 the metaldata DaemonSet is bundled inside metal-operator, so the service runs in the `metal-operator-system` namespace as Service `metal-operator-metaldata`. Applied via kustomize on top of [metal-operator](https://github.com/ironcore-dev/metal-operator) v0.8.1.
 
 - **User-defined metadata attributes**: Beyond the built-in fields, the operator can attach arbitrary key-value pairs to the response by annotating (or labeling) the `Server` resource with `metadata.metal.ironcore.dev/<key>: <value>`; every such key is surfaced as a top-level field in the `/v1/` JSON (and individually at `/v1/<key>`). A separate `user-data` map (served at `/v1/user-data` and `/v1/user-data/<key>`) is delivered through the `ServerClaim`'s `UserDataRef`, which points at a `Secret` holding the user-data - this is also how a fully-rendered Ignition can be handed to a host via `ignition.config.url=metaldata.example.com/v1/user-data/ignition` on the kernel cmdline. The bootstrap roles only consume the built-in `server-name`/`prefix` fields, but custom first-boot logic can rely on these user attributes the same way. See [IEP-18](https://github.com/ironcore-dev/enhancements/blob/main/ieps/18-metaldata.md) for the full API.
 
