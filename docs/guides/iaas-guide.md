@@ -1,6 +1,6 @@
 # Lights-On for IaaS (Single-Zone)
 
-This guide deploys the IronCore IaaS layer into a single-zone's existing CAPI management cluster
+This guide deploys the IronCore IaaS layer into an existing single-zone CAPI management cluster
 (see also the [zone setup guide](./lights-out-to-running-cluster.md)). CAPI provisions libvirt
 compute hosts and optionally storage hosts as workers in that cluster. The IaaS control plane,
 network components, and machine poollets then run on the same cluster. See [alternative IaaS
@@ -43,7 +43,7 @@ directories.
 
 The IaaS layer can be deployed into _any_ Kubernetes cluster. It is then the user's responsibility
 to add the respective compute and storage nodes, if available, to the cluster. Additional IronCore
-components, such as `metalbond`, are also required. It is out of scope to provide a full list of
+components, such as MetalBond, are also required. It is out of scope to provide a full list of
 requirements for this scenario. For reference, see [IronCore in a
 Box](https://github.com/ironcore-dev/ironcore-in-a-box) which deploys the IaaS layer into a `kind`
 cluster (usually used for development).
@@ -145,8 +145,13 @@ Extend the existing CAPI cluster with a compute `MachineDeployment`:
    kubectl -n capi-provider-ironcore-metal-system \
      get serverclaims.metal.ironcore.dev,machinedeployments.cluster.x-k8s.io,machines.cluster.x-k8s.io
 
-   kubectl get nodes -l 'node-role.kubernetes.io/libvirt=' -o wide
+   kubectl get nodes -l 'node-role.kubernetes.io/libvirt=' \
+     -o custom-columns='NAME:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status,LABELS:.metadata.labels,TAINTS:.spec.taints'
 
+   # Repeat until the count equals the compute MachineDeployment's desired replica count.
+   kubectl get nodes -l 'node-role.kubernetes.io/libvirt=' --no-headers | wc -l
+
+   # The readiness wait is only meaningful once all desired node objects exist.
    kubectl wait --for=condition=Ready nodes \
      -l 'node-role.kubernetes.io/libvirt=' --timeout=30m
    ```
@@ -175,6 +180,8 @@ Install the components in the following dependency order.
 
    ```sh
    kubectl apply -k 02.1-iaas-control-plane/local-path-provisioner
+
+   # Verification
    kubectl -n local-path-storage rollout status deployment/local-path-provisioner
    kubectl get storageclasses.storage.k8s.io
    ```
@@ -188,6 +195,7 @@ Install the components in the following dependency order.
    ```sh
    kubectl apply -k 02.1-iaas-control-plane/ironcore
 
+   # Verification
    kubectl -n ironcore-system wait --for=condition=Ready \
      certificate/ironcore-apiserver-cert \
      certificate/ironcore-apiserver-machinepoollet-client \
@@ -207,22 +215,22 @@ Install the components in the following dependency order.
      --timeout=5m
    ```
 
-   Verify that all etcd `PersistentVolumeClaim` resources (PVCs) are `Bound`, all rollouts complete,
+   Verify that all etcd `PersistentVolumeClaim` resources (PVC) are `Bound`, all rollouts complete,
    and every listed aggregated API is `Available=True`.
 
-1. Customize and install the `ironcore-net` API, controllers, and etcd: TODO Will this change with
-   the base/overlay `Kustomization` resources?
+1. Customize and install the `ironcore-net` API, controllers, and etcd:
 
     * Set the required public IPv4/IPv6 prefixes in
       `02.2-net-control-plane/ironcore-net/add-server-args.yaml`.
     * Set the APINet zone namespace in
-      `02.2-net-control-plane/ironcore-net/ironcore-net-zone-a/`.
+      `02.2-net-control-plane/ironcore-net/ironcore-net-<zone>/`.
 
    Apply and verify:
 
    ```sh
    kubectl apply -k 02.2-net-control-plane
 
+   # Verification
    kubectl -n ironcore-net-system rollout status statefulset/ironcore-net-etcd
    kubectl -n ironcore-net-system rollout status deployment/ironcore-net-apiserver
    kubectl -n ironcore-net-system rollout status deployment/ironcore-net-controller-manager
@@ -232,8 +240,9 @@ Install the components in the following dependency order.
      apiservice/v1alpha1.core.apinet.ironcore.dev --timeout=5m
    ```
 
-   Verify that the zone namespace exists, the PVCs are `Bound`, and the APINet aggregated API is
-   Available:
+   Verify that the rollouts have completed, the PVC is `Bound`, and that the aggregated API is
+   `Available`. Additionally, verify that the zone namespace exists (`ironcore-net-<zone>`), and the
+   APINet API resources are deployed:
 
    ```sh
    kubectl get namespaces
@@ -251,6 +260,8 @@ Install the components in the following dependency order.
 
    ```sh
    kubectl apply -k 02.3-apinet
+
+   # Verification
    kubectl -n apinetlet-system rollout status deployment/apinetlet-controller-manager
    ```
 
@@ -313,12 +324,15 @@ Deploy onto the compute nodes in this order:
    > **Wait until `dpservice` is `Ready` on every intended compute node before installing
    > Metalnet.** Metalnet configures the data plane through `dpservice`'s [gRPC](https://grpc.io)
    > API. This gate ensures that the dependency is available before Metalnet starts reconciling
-   > network resources.  Otherwise, initial reconciliation attempts can fail and be retried. See the
+   > network resources. Otherwise, initial reconciliation attempts can fail and be retried. See the
    > [networking architecture](/iaas/architecture/networking#metalnet-dpservice-and-metalbond) for
    > details.
+   >
+   > **Be careful when adding compute nodes after Metalnet is installed.** Verify the node-local VF
+   > setup before scheduling VMs on it. See [Verify Metalnet after adding a compute
+   > node](#appendix-verify-metalnet-after-adding-a-compute-node).
 
-
-1. Before applying the next overlay (Metalnet, `metalnetlet`,...), customize:
+1. Before applying the next overlay (Metalnet, `metalnetlet`, …), customize:
 
     * compute-node selectors and tolerations
     * MetalBond peer and router settings
@@ -332,6 +346,7 @@ Deploy onto the compute nodes in this order:
    kubectl kustomize 03.2-net-metalnet
    kubectl apply -k 03.2-net-metalnet
 
+   # Verification
    kubectl -n metalnet-system rollout status daemonset/metalnet-controller-manager
    kubectl -n metalnetlet-system rollout status deployment/metalnetlet-controller-manager
 
@@ -340,7 +355,11 @@ Deploy onto the compute nodes in this order:
    kubectl -n metalnet-system get pods -o wide
 
    kubectl api-resources --api-group=networking.metalnet.ironcore.dev
-   kubectl get nodes.core.apinet.ironcore.dev
+
+   kubectl get nodes.core.apinet.ironcore.dev \
+     -o custom-columns='NAME:.metadata.name,ZONE:.metadata.labels.topology\.core\.apinet\.ironcore\.dev/zone'
+   kubectl get nodes -l 'node-role.kubernetes.io/libvirt=' \
+     -o custom-columns='NAME:.metadata.name'
    ```
 
    Expected results:
@@ -348,16 +367,15 @@ Deploy onto the compute nodes in this order:
     * Metalnet desired, updated, and `Ready` counts are equal and match the selected compute-node
       count.
     * The Metalnet API lists `networks`, `networkinterfaces`, and `loadbalancers`.
-    * Exactly one `<zone>.<node>` APINet `Node` exists per selected compute node.
-    * APINet `Node` resources have the expected zone labels, and no unintended Kubernetes node was
-      converted.
+    * Each selected compute node has exactly one `<zone>.<node>` APINet `Node` with the expected
+      zone label. No APINet `Node` is missing or exists for an unselected Kubernetes node.
 
    Additionally, using the environment's router and MetalBond operational tooling, verify that:
 
     * The expected FRR/eBGP underlay sessions between each compute host and its router peers are
      `Established`.
     * Each compute host's MetalBond client is connected to the configured MetalBond server/router
-      endpoints
+      endpoints.
     * Each compute host's unique `/64` prefix is routed through the underlay as expected.
 
    The end-to-end VM test later verifies the resulting data-plane behavior.
@@ -394,15 +412,25 @@ with its `machinepoollet` as a `DaemonSet` on compute nodes.
    kubectl kustomize 04-libvirt
    kubectl apply -k 04-libvirt
 
+   # Verification
    kubectl get machineclasses.compute.ironcore.dev
    kubectl -n libvirt-provider-system rollout status \
      daemonset/libvirt-provider-controller-manager
 
+   # Repeat until the count equals the number of selected compute nodes.
+   kubectl get machinepools.compute.ironcore.dev --no-headers | wc -l
+
+   # The readiness wait is only meaningful once all desired MachinePool objects exist.
    kubectl wait --for=condition=Ready \
      machinepools.compute.ironcore.dev --all --timeout=5m
 
-   kubectl get machinepools.compute.ironcore.dev
-   kubectl get leases -n ironcore-machinepool-lease
+   kubectl get machinepools.compute.ironcore.dev \
+     -o custom-columns='NAME:.metadata.name,PROVIDER-ID:.spec.providerID,READY:.status.conditions[?(@.type=="Ready")].status,AVAILABLE-CLASSES:.status.availableMachineClasses[*].name'
+
+   # Watch until RENEWED advances for every pool, then press Ctrl-C.
+   kubectl get leases -n ironcore-machinepool-lease \
+     -o custom-columns='NAME:.metadata.name,HOLDER:.spec.holderIdentity,RENEWED:.spec.renewTime,DURATION:.spec.leaseDurationSeconds' \
+     --watch
    ```
 
    Expected results:
@@ -436,9 +464,17 @@ selection, and host configuration for the available servers and failure-domain l
    kubectl kustomize 05.1-ceph-nodes
    kubectl apply -k 05.1-ceph-nodes
 
+   # Verification
    kubectl -n capi-provider-ironcore-metal-system \
      get serverclaims.metal.ironcore.dev,machinedeployments.cluster.x-k8s.io,machines.cluster.x-k8s.io
-   kubectl get nodes -l 'node-role.kubernetes.io/ceph=' -o wide
+
+   kubectl get nodes -l 'node-role.kubernetes.io/ceph=' \
+     -o custom-columns='NAME:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status,LABELS:.metadata.labels,TAINTS:.spec.taints'
+
+   # Repeat until the count equals the Ceph MachineDeployment's desired replica count.
+   kubectl get nodes -l 'node-role.kubernetes.io/ceph=' --no-headers | wc -l
+
+   # The readiness wait is only meaningful once all desired node objects exist.
    kubectl wait --for=condition=Ready nodes \
      -l 'node-role.kubernetes.io/ceph=' --timeout=30m
    ```
@@ -454,6 +490,7 @@ selection, and host configuration for the available servers and failure-domain l
    ```sh
    kubectl apply -k 05.2-ceph-rook-operator
 
+   # Verification
    kubectl wait --for=condition=Established \
      crd/cephclusters.ceph.rook.io \
      crd/cephblockpools.ceph.rook.io \
@@ -481,6 +518,7 @@ Apply and verify:
 ```sh
 kubectl apply -k 05.3-ceph-cluster
 
+# Verification
 kubectl -n rook-ceph get cephcluster rook-ceph \
   -o jsonpath='{.status.phase}{" "}{.status.ceph.health}{"\n"}'
 kubectl -n rook-ceph get pods -o wide
@@ -489,7 +527,7 @@ kubectl -n rook-ceph get pods -o wide
 The expected steady state is `Ready HEALTH_OK`. If Ceph reports another health state, understand and
 resolve it before creating volumes. Verify three monitors, the configured manager redundancy, and
 the expected Object Storage Daemons (OSDs). OSDs must run only on intended storage nodes and use
-only approved devices.  Verify from the compute nodes that the configured Ceph monitor and OSD
+only approved devices. Verify from the compute nodes that the configured Ceph monitor and OSD
 network endpoints are reachable.
 
 ### 5.4 Install the Ceph volume provider and VolumeClasses
@@ -513,6 +551,7 @@ network endpoints are reachable.
    kubectl kustomize 05.4-ceph-volume-provider
    kubectl apply -k 05.4-ceph-volume-provider
 
+   # Verification
    kubectl -n rook-ceph get cephblockpools.ceph.rook.io,cephclients.ceph.rook.io
    kubectl -n rook-ceph rollout status \
      deployment/ceph-volume-provider-controller-manager
@@ -545,6 +584,7 @@ replacement.
    kubectl kustomize 06-prod-lifecycle
    kubectl apply -k 06-prod-lifecycle
 
+   # Verification
    kubectl -n pool-lifecycle-controller-system rollout status \
      deployment/pool-lifecycle-controller-manager
 
@@ -682,8 +722,8 @@ Skip these checks if Ceph was not installed.
    optional manifest is not part of the `07-e2e` `Kustomization`. It creates a new `vm-ceph`
    `Machine` resource with an ephemeral Ceph root `Volume`, a dedicated `NetworkInterface`
    resource, and a public `VirtualIP`; it does not modify either existing `Machine` resource.
-   Before applying it, select a `Ready` `MachinePool` and customize its placeholder private IPv4
-   and global IPv6 addresses.
+   Before applying it, set `spec.machinePoolRef.name` to a `Ready` `MachinePool` and customize
+   the manifest's placeholder private IPv4 and global IPv6 addresses.
 
    ```sh
    kubectl apply -f 07-e2e/ceph-root-machine.yaml
@@ -747,3 +787,71 @@ Finally, inspect the APINet zone namespace and `metalnetlet-system` again. Ensur
 propagated `Network`, `NetworkInterface`, or `VirtualIP` resources and no objects related to the
 test's `Machine` resources remain. Remove any local temporary `Secret`, Ignition, or
 SOPS-plaintext files created for this test.
+
+## Appendix: Verify Metalnet after adding a compute node
+
+When a compute node joins after [Metalnet was installed](#_3-install-the-network-data-plane),
+Kubernetes independently schedules its node-local `dpservice` and Metalnet pods. Metalnet 0.4.0
+discovers VFs only once at process startup.  If `dpservice` exposes them after that scan, Metalnet
+can keep generated fallback PCI addresses and does not rescan them while it remains running. A
+`Ready` Metalnet pod therefore does not prove that it discovered the real VFs.
+
+Set `NODE` to the newly added compute node and identify its node-local pods:
+
+```sh
+NODE="<new-compute-node>"
+DPSERVICE_POD=$(kubectl -n dpservice-system get pods \
+  --field-selector "spec.nodeName=${NODE}" -o jsonpath='{.items[0].metadata.name}')
+METALNET_POD=$(kubectl -n metalnet-system get pods \
+  --field-selector "spec.nodeName=${NODE}" -o jsonpath='{.items[0].metadata.name}')
+```
+
+List the physical functions (PFs) with VFs currently exposed through the Metalnet pod's host `sysfs`
+mount:
+
+```sh
+kubectl -n metalnet-system exec "$METALNET_POD" -c manager -- sh -c '
+  for pf in /sys/bus/pci/devices/*; do
+    [ -r "$pf/sriov_numvfs" ] || continue
+    n=$(cat "$pf/sriov_numvfs")
+    [ "$n" -gt 0 ] || continue
+    links=0
+    for vf in "$pf"/virtfn[0-9]*; do
+      [ -e "$vf" ] && links=$((links + 1))
+    done
+    printf "%s numvfs=%s virtfn_links=%s\n" "${pf##*/}" "$n" "$links"
+  done
+'
+```
+
+Every intended PF must appear with the expected nonzero `numvfs` and an equal `virtfn_links` count.
+No output means that no VFs are currently exposed.
+
+Check when the current `dpservice` instance started its gRPC service and when the current Metalnet
+process started:
+
+```sh
+kubectl -n dpservice-system logs "$DPSERVICE_POD" -c dpservice |
+  grep 'Server started and listening' | tail -1
+kubectl -n metalnet-system get pod "$METALNET_POD" \
+  -o jsonpath='metalnet_started={.status.containerStatuses[?(@.name=="manager")].state.running.startedAt}{"\n"}'
+```
+
+The `dpservice` log entry has a `ts` timestamp. It must precede `metalnet_started`; the VFs must
+also have been present before the Metalnet process started. If either ordering is uncertain, restart
+Metalnet after both checks above pass. Earlier failed attempts with `dp-service can not be
+initialized` or `connection refused` are harmless if the current process started only after the VF
+setup was complete.
+
+For recovery, delete only the affected pod. The `DaemonSet` recreates it and discovery runs again:
+
+```sh
+kubectl -n metalnet-system delete pod "$METALNET_POD"
+kubectl -n metalnet-system rollout status daemonset/metalnet-controller-manager
+```
+
+Do not use a `DaemonSet`-wide rollout restart. Before scheduling production VMs on the node, verify
+with a test `NetworkInterface`/VM that Metalnet assigns a real VF and the network becomes `Ready`.
+If the new pod reports `claim <uid> cannot claim non-existent address`, investigate the affected
+`NetworkInterface` resources and their owner/provider chain. Do not delete persisted claim data or
+clear finalizers manually.
