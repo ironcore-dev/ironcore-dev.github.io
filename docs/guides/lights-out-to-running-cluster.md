@@ -12,7 +12,8 @@ has multiple zones which you want to manage individually, the bare metal stack i
 zone_ and the IaaS (or other management on top) might span the zones. Following these steps, you
 will
 
-* install a management (mgmt) CAPI cluster on dedicated nodes that backs the bare metal automation
+* install a management (mgmt) Cluster API (CAPI) cluster on dedicated nodes that backs the bare
+  metal automation
 * use the bare metal automation to discover all servers and make them usable
 * put the IronCore IaaS layer on top for easy management of your server resources.
 
@@ -387,7 +388,8 @@ Once the servers have been discovered, they can be put to use. The IaaS layer ca
 claiming VMs, allocating storage volumes, and more.
 
 > [!NOTE]
-> A production IaaS installation guide is coming soon. In the meantime, refer to the
-> [IronCore IaaS documentation](/iaas/getting-started) for general setup and usage information.
+> Follow the [Lights-On for IaaS (Single-Zone) guide](./iaas-guide.md) to deploy the single-zone
+> IaaS reference layer into the management cluster. Refer to the [IronCore IaaS
+> documentation](/iaas/getting-started) for general setup and usage information.
 
 Alternatively, the servers can be claimed for any other workload.

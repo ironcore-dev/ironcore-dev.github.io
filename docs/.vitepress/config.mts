@@ -129,6 +129,7 @@ export default defineConfig({
             { text: 'Reference Setup', link: '/guides/reference-setup' },
             { text: 'Lights-Out to Running Cluster', link: '/guides/lights-out-to-running-cluster' },
             { text: 'Management Cluster Bootstrap', link: '/guides/mgmt-cluster-bootstrap' },
+            { text: 'Lights-On for IaaS (Single-Zone)', link: '/guides/iaas-guide' },
           ],
         },
       ],
